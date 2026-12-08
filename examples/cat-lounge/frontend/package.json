@@ -10,7 +10,7 @@
     "lint": "eslint . --ext ts,tsx"
   },
   "engines": {
-    "node": ">=18.18",
+    "node": "^20.19.0 || >=22.12.0",
     "npm": ">=9"
   },
   "dependencies": {
