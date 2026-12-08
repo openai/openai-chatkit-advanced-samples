@@ -10,7 +10,7 @@ Deliver airline-quality support with a ChatKit-powered workflow. This example pa
 
 ## Prerequisites
 - Python 3.11+
-- Node.js 20+
+- Node.js 22.12 or later (an active LTS release is recommended); npm 9 or later
 - [uv](https://docs.astral.sh/uv/getting-started/installation/) (recommended) or `pip`
 - OpenAI API key exported as `OPENAI_API_KEY`
 - ChatKit domain key exported as `VITE_SUPPORT_CHATKIT_API_DOMAIN_KEY` (use any non-empty placeholder while developing locally; supply the real key in production)

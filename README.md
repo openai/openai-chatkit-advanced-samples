@@ -12,7 +12,7 @@ You can run the following examples:
 ## Quickstart
 
 1. Export `OPENAI_API_KEY`.
-2. Make sure `uv` is installed.
+2. Install Node.js 22.12 or later (an active LTS release is recommended), npm 9 or later, and `uv`. The Vite frontend no longer runs on Node.js 18.
 3. Launch an example from the repo root, or with `npm run start` from the project directory:
 
 | Example          | Command for repo root      | Command for project directory                              | URL                   |
