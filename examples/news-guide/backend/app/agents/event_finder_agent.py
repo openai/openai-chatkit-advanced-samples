@@ -134,6 +134,7 @@ async def show_event_list_widget(
                 ),
             )
         )
+        return
 
     try:
         widget = build_event_list_widget(records)
