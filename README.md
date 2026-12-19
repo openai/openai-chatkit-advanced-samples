@@ -140,14 +140,16 @@ the tools, streaming and model settings before changing a reply agent.
 
 ### Thread titles
 
+For Customer Support, News Guide and Metro Map, [choose a title model](#choose-a-model-for-thread-titles) to enable automatic titles. These apps try to name untitled threads while streaming the reply.
+
 - **Cat Lounge**:
   - After the user names the cat, the `set_cat_name` tool locks in the name and updates the thread title to `{name}’s Lounge` before saving it ([cat_agent.py](examples/cat-lounge/backend/app/cat_agent.py)).
 - **Customer Support**:
-  - A lightweight title agent names the conversation on the first user message without delaying the first reply ([title_agent.py](examples/customer-support/backend/app/title_agent.py), [server.py](examples/customer-support/backend/app/server.py)).
+  - The agent names the conversation ([title_agent.py](examples/customer-support/backend/app/title_agent.py), [server.py](examples/customer-support/backend/app/server.py)).
 - **News Guide**:
-  - The `title_agent` runs on the first user message to generate a short newsroom-friendly title when none exists ([server.py](examples/news-guide/backend/app/server.py), [title_agent.py](examples/news-guide/backend/app/agents/title_agent.py)).
+  - The agent writes a short newsroom title ([server.py](examples/news-guide/backend/app/server.py), [title_agent.py](examples/news-guide/backend/app/agents/title_agent.py)).
 - **Metro Map**:
-  - The metro server uses a dedicated `title_agent` to set a brief metro-planning title on the first turn and persists it to thread metadata ([server.py](examples/metro-map/backend/app/server.py), [title_agent.py](examples/metro-map/backend/app/agents/title_agent.py)).
+  - The server saves the agent's title in the thread metadata ([server.py](examples/metro-map/backend/app/server.py), [title_agent.py](examples/metro-map/backend/app/agents/title_agent.py)).
 
 ### Entity tags (@-mentions)
 
