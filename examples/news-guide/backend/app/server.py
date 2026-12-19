@@ -5,6 +5,7 @@ NewsAssistantServer implements the ChatKitServer interface for the News Guide de
 from __future__ import annotations
 
 import asyncio
+import logging
 from datetime import datetime
 from pathlib import Path
 from typing import Any, AsyncIterator
@@ -25,12 +26,13 @@ from chatkit.types import (
     WidgetItem,
     WidgetRootUpdated,
 )
+from openai import NotFoundError
 from openai.types.responses import ResponseInputContentParam
 
 from .agents.event_finder_agent import EventFinderContext, event_finder_agent
 from .agents.news_agent import NewsAgentContext, news_agent
 from .agents.puzzle_agent import PuzzleAgentContext, puzzle_agent
-from .agents.title_agent import title_agent
+from .agents.title_agent import create_title_agent
 from .data.article_store import ArticleStore
 from .data.event_store import EventRecord, EventStore
 from .memory_store import MemoryStore
@@ -50,7 +52,7 @@ class NewsAssistantServer(ChatKitServer[RequestContext]):
         self.article_store = ArticleStore(data_dir)
         self.event_store = EventStore(data_dir)
         self.thread_item_converter = NewsGuideThreadItemConverter()
-        self.title_agent = title_agent
+        self.title_agent = create_title_agent()
 
     # -- Required overrides ----------------------------------------------------
     async def respond(
@@ -104,13 +106,20 @@ class NewsAssistantServer(ChatKitServer[RequestContext]):
     async def _maybe_update_thread_title(
         self, thread: ThreadMetadata, user_message: UserMessageItem | None
     ) -> None:
-        if user_message is None or thread.title is not None:
+        if self.title_agent is None or user_message is None or thread.title is not None:
             return
 
-        run = await Runner.run(
-            self.title_agent,
-            input=await self.thread_item_converter.to_agent_input(user_message),
-        )
+        title_input = await self.thread_item_converter.to_agent_input(user_message)
+        try:
+            run = await Runner.run(self.title_agent, input=title_input)
+        except NotFoundError as exc:
+            if exc.code != "model_not_found":
+                raise
+            logging.getLogger(__name__).warning(
+                "Thread title skipped. Check CHATKIT_TITLE_MODEL and project access. "
+                "https://developers.openai.com/api/docs/deprecations#migration-guidance"
+            )
+            return
         model_result: str = run.final_output
         model_result = model_result[:1].upper() + model_result[1:]
         thread.title = model_result.strip(".")

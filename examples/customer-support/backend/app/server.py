@@ -30,7 +30,7 @@ from chatkit.types import (
     WidgetRootUpdated,
 )
 from fastapi import HTTPException
-from openai import OpenAI
+from openai import NotFoundError, OpenAI
 from openai.types.responses import (
     EasyInputMessageParam,
     ResponseInputTextParam,
@@ -57,7 +57,7 @@ from .meal_preferences import (
 from .memory_store import MemoryStore
 from .support_agent import build_support_agent, state_manager, support_agent
 from .thread_item_converter import CustomerSupportThreadItemConverter
-from .title_agent import title_agent
+from .title_agent import create_title_agent
 
 BOOKING_CONFIRM_ACTION_TYPE = "booking.confirm_selection"
 BOOKING_MODIFY_ACTION_TYPE = "booking.modify_request"
@@ -130,7 +130,7 @@ class CustomerSupportServer(ChatKitServer[dict[str, Any]]):
             self.agent = support_agent
         else:
             self.agent = build_support_agent(self.agent_state)
-        self.title_agent = title_agent
+        self.title_agent = create_title_agent()
         self.thread_item_converter = CustomerSupportThreadItemConverter(
             attachment_store=attachment_store
         )
@@ -532,13 +532,20 @@ class CustomerSupportServer(ChatKitServer[dict[str, Any]]):
     async def _maybe_update_thread_title(
         self, thread: ThreadMetadata, user_message: UserMessageItem | None
     ) -> None:
-        if user_message is None or thread.title is not None:
+        if self.title_agent is None or user_message is None or thread.title is not None:
             return
 
-        run = await Runner.run(
-            self.title_agent,
-            input=await self.thread_item_converter.to_agent_input(user_message),
-        )
+        title_input = await self.thread_item_converter.to_agent_input(user_message)
+        try:
+            run = await Runner.run(self.title_agent, input=title_input)
+        except NotFoundError as exc:
+            if exc.code != "model_not_found":
+                raise
+            logger.warning(
+                "Thread title skipped. Check CHATKIT_TITLE_MODEL and project access. "
+                "https://developers.openai.com/api/docs/deprecations#migration-guidance"
+            )
+            return
         model_result: str = run.final_output
         model_result = model_result[:1].upper() + model_result[1:]
         thread.title = model_result.strip(".")

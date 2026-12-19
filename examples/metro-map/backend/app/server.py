@@ -5,6 +5,7 @@ MetroMapServer implements the ChatKitServer interface for the metro-map demo.
 from __future__ import annotations
 
 import asyncio
+import logging
 from datetime import datetime
 from pathlib import Path
 from typing import Any, AsyncIterator
@@ -26,10 +27,11 @@ from chatkit.types import (
     UserMessageItem,
     WidgetItem,
 )
+from openai import NotFoundError
 from openai.types.responses import ResponseInputContentParam
 
 from .agents.metro_map_agent import MetroAgentContext, metro_map_agent
-from .agents.title_agent import title_agent
+from .agents.title_agent import create_title_agent
 from .data.metro_map_store import MetroMapStore
 from .memory_store import MemoryStore
 from .request_context import RequestContext
@@ -47,7 +49,7 @@ class MetroMapServer(ChatKitServer[RequestContext]):
         data_dir = Path(__file__).resolve().parent / "data"
         self.metro_map_store = MetroMapStore(data_dir)
         self.thread_item_converter = MetroMapThreadItemConverter(self.metro_map_store)
-        self.title_agent = title_agent
+        self.title_agent = create_title_agent()
 
     # -- Required overrides ----------------------------------------------------
     async def respond(
@@ -163,13 +165,20 @@ class MetroMapServer(ChatKitServer[RequestContext]):
         user_message: UserMessageItem | None,
         context: RequestContext,
     ) -> None:
-        if user_message is None or thread.title is not None:
+        if self.title_agent is None or user_message is None or thread.title is not None:
             return
 
-        run = await Runner.run(
-            self.title_agent,
-            input=await self.thread_item_converter.to_agent_input(user_message),
-        )
+        title_input = await self.thread_item_converter.to_agent_input(user_message)
+        try:
+            run = await Runner.run(self.title_agent, input=title_input)
+        except NotFoundError as exc:
+            if exc.code != "model_not_found":
+                raise
+            logging.getLogger(__name__).warning(
+                "Thread title skipped. Check CHATKIT_TITLE_MODEL and project access. "
+                "https://developers.openai.com/api/docs/deprecations#migration-guidance"
+            )
+            return
         model_result: str = run.final_output
         model_result = model_result[:1].upper() + model_result[1:]
         thread.title = model_result.strip(".")

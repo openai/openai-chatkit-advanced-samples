@@ -22,6 +22,26 @@ You can run the following examples:
 | News Guide       | `npm run news-guide`       | `cd examples/news-guide && npm install && npm run start`   | http://localhost:5172 |
 | Metro Map        | `npm run metro-map`        | `cd examples/metro-map && npm install && npm run start`    | http://localhost:5173 |
 
+### Choose a model for thread titles
+
+Customer Support, Metro Map and News Guide used `gpt-5-nano` to name new threads.
+That model shut down on December 11, 2026. These apps now skip the title request
+unless you set `CHATKIT_TITLE_MODEL`. This setting has no effect on replies.
+
+To enable titles, [check the listed replacement and migration guidance](https://developers.openai.com/api/docs/deprecations#migration-guidance).
+Export the ID of a Responses text model as `CHATKIT_TITLE_MODEL` and restart the
+backend. Try one new thread with the same API key, organization and project you
+use to run the app. Check that the reply finishes, the title appears and the
+cost is acceptable before sending more traffic.
+
+If the API returns `model_not_found` for the title, the backend logs a warning
+and leaves the thread untitled. It keeps the reply and never tries a different model.
+
+**The reply models have a separate deadline.** Metro Map uses `gpt-4o-mini`.
+The other three apps use `gpt-4.1-mini`. Both shut down on January 14, 2027.
+Check the [schedule](https://developers.openai.com/api/docs/deprecations) and test
+the tools, streaming and model settings before changing a reply agent.
+
 ## Feature index
 
 ### Server tool calls to retrieve application data for inference
