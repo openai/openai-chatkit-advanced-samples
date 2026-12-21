@@ -212,7 +212,7 @@ def build_support_agent(
     ]
 
     return Agent[AgentContext](
-        model="gpt-4.1-mini",
+        model="gpt-6-luna",
         name="OpenSkies Concierge",
         instructions=SUPPORT_AGENT_INSTRUCTIONS,
         tools=tools,  # type: ignore[arg-type]

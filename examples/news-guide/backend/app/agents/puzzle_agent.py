@@ -37,7 +37,7 @@ INSTRUCTIONS = """
     walks, greenhouse seed swaps) so the games feel rooted in the community lore.
 """
 
-MODEL = "gpt-4.1-mini"
+MODEL = "gpt-6-luna"
 
 
 class PuzzleAgentContext(AgentContext):

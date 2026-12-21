@@ -73,7 +73,7 @@ INSTRUCTIONS: str = """
       ask them whether they'd like to see it.
 """
 
-MODEL = "gpt-4.1-mini"
+MODEL = "gpt-6-luna"
 
 
 class CatAgentContext(AgentContext):
