@@ -1,8 +1,10 @@
-from agents import Agent
+from agents import Agent, ModelSettings
 from chatkit.agents import AgentContext
+from openai.types.shared import Reasoning
 
 title_agent = Agent[AgentContext](
-    model="gpt-5-nano",
+    model="gpt-6-luna",
+    model_settings=ModelSettings(reasoning=Reasoning(effort="low")),
     name="Title generator",
     instructions="""
     Generate a short conversation title for a metro planning assistant chatting with a user.

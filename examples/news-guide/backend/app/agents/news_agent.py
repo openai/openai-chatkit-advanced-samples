@@ -76,7 +76,7 @@ INSTRUCTIONS = """
     Suggest a next step—such as related articles or follow-up angles—whenever it adds value.
 """
 
-MODEL = "gpt-4.1-mini"
+MODEL = "gpt-6-luna"
 FEATURED_PAGE_ID = "featured"
 
 

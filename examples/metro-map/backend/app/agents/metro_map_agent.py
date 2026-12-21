@@ -18,8 +18,6 @@ from chatkit.types import (
 from pydantic import BaseModel, ConfigDict, Field
 
 from ..data.metro_map_store import Line, MetroMap, MetroMapStore, Station
-from ..memory_store import MemoryStore
-from ..request_context import RequestContext
 from ..widgets.line_select_widget import build_line_select_widget
 
 logging.basicConfig(level=logging.INFO)
@@ -290,7 +288,7 @@ async def get_selected_stations(
 metro_map_agent = Agent[MetroAgentContext](
     name="metro_map",
     instructions=INSTRUCTIONS,
-    model="gpt-4o-mini",
+    model="gpt-6-luna",
     tools=[
         # Retrieve map data
         get_map,

@@ -9,8 +9,7 @@ import random
 from datetime import datetime
 from typing import Any, AsyncIterator, Callable
 
-from agents import RunConfig, Runner
-from agents.model_settings import ModelSettings
+from agents import ModelBehaviorError, Runner
 from chatkit.agents import AgentContext, stream_agent_response
 from chatkit.server import ChatKitServer
 from chatkit.types import (
@@ -30,7 +29,7 @@ from chatkit.types import (
     WidgetRootUpdated,
 )
 from fastapi import HTTPException
-from openai import OpenAI
+from openai import APIError, AsyncOpenAI
 from openai.types.responses import (
     EasyInputMessageParam,
     ResponseInputTextParam,
@@ -67,7 +66,7 @@ REBOOK_SELECT_ACTION_TYPE = "rebook.select_option"
 
 logger = logging.getLogger(__name__)
 
-client = OpenAI()
+client = AsyncOpenAI()
 
 ActionHandler = Callable[
     [ThreadMetadata, Action[str, Any], WidgetItem | None, dict[str, Any]],
@@ -520,7 +519,6 @@ class CustomerSupportServer(ChatKitServer[dict[str, Any]]):
             self.agent,
             input_items,
             context=agent_context,
-            run_config=RunConfig(model_settings=ModelSettings(temperature=0.4)),
         )
 
         async for event in stream_agent_response(agent_context, result):
@@ -535,13 +533,21 @@ class CustomerSupportServer(ChatKitServer[dict[str, Any]]):
         if user_message is None or thread.title is not None:
             return
 
-        run = await Runner.run(
-            self.title_agent,
-            input=await self.thread_item_converter.to_agent_input(user_message),
-        )
-        model_result: str = run.final_output
-        model_result = model_result[:1].upper() + model_result[1:]
-        thread.title = model_result.strip(".")
+        try:
+            run = await Runner.run(
+                self.title_agent,
+                input=await self.thread_item_converter.to_agent_input(user_message),
+            )
+        except (APIError, ModelBehaviorError):
+            logger.warning("Could not generate a conversation title")
+            return
+
+        # Bound titles even in languages without spaces and keep any concurrent rename.
+        title = " ".join((run.final_output or "").split()[:5]).strip(" .!?。！？")
+        title = (title[:1].upper() + title[1:])[:80].rstrip()
+        if thread.title is not None or not any(char.isalnum() for char in title):
+            return
+        thread.title = title
 
     # ------------------------------------------------------------- Dictation
 
@@ -552,14 +558,16 @@ class CustomerSupportServer(ChatKitServer[dict[str, Any]]):
             "audio/webm": "webm",
             "audio/mp4": "m4a",
             "audio/ogg": "ogg",
-        }.get(audio_input.media_type)
+        }.get(audio_input.media_type.strip().lower())
         if not ext:
             raise HTTPException(status_code=400, detail="Unexpected audio format")
+        if not audio_input.data:
+            raise HTTPException(status_code=400, detail="Empty audio upload")
 
         audio_file = io.BytesIO(audio_input.data)
         audio_file.name = f"audio.{ext}"
-        transcription = client.audio.transcriptions.create(
-            model="gpt-4o-transcribe", file=audio_file
+        transcription = await client.audio.transcriptions.create(
+            model="gpt-transcribe", file=audio_file
         )
         return TranscriptionResult(text=transcription.text)
 

@@ -44,7 +44,7 @@ INSTRUCTIONS = """
     without using the `show_event_list_widget` tool.
 """
 
-MODEL = "gpt-4.1-mini"
+MODEL = "gpt-6-luna"
 
 
 class EventFinderContext(AgentContext):

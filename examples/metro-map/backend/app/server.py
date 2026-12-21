@@ -5,11 +5,12 @@ MetroMapServer implements the ChatKitServer interface for the metro-map demo.
 from __future__ import annotations
 
 import asyncio
+import logging
 from datetime import datetime
 from pathlib import Path
 from typing import Any, AsyncIterator
 
-from agents import Runner
+from agents import ModelBehaviorError, Runner
 from chatkit.agents import stream_agent_response
 from chatkit.server import ChatKitServer
 from chatkit.types import (
@@ -26,6 +27,7 @@ from chatkit.types import (
     UserMessageItem,
     WidgetItem,
 )
+from openai import APIError
 from openai.types.responses import ResponseInputContentParam
 
 from .agents.metro_map_agent import MetroAgentContext, metro_map_agent
@@ -35,6 +37,8 @@ from .memory_store import MemoryStore
 from .request_context import RequestContext
 from .thread_item_converter import MetroMapThreadItemConverter
 from .widgets.line_select_widget import build_line_select_widget
+
+logger = logging.getLogger(__name__)
 
 
 class MetroMapServer(ChatKitServer[RequestContext]):
@@ -166,13 +170,21 @@ class MetroMapServer(ChatKitServer[RequestContext]):
         if user_message is None or thread.title is not None:
             return
 
-        run = await Runner.run(
-            self.title_agent,
-            input=await self.thread_item_converter.to_agent_input(user_message),
-        )
-        model_result: str = run.final_output
-        model_result = model_result[:1].upper() + model_result[1:]
-        thread.title = model_result.strip(".")
+        try:
+            run = await Runner.run(
+                self.title_agent,
+                input=await self.thread_item_converter.to_agent_input(user_message),
+            )
+        except (APIError, ModelBehaviorError):
+            logger.warning("Could not generate a conversation title")
+            return
+
+        # Bound titles even in languages without spaces and keep any concurrent rename.
+        title = " ".join((run.final_output or "").split()[:5]).strip(" .!?。！？")
+        title = (title[:1].upper() + title[1:])[:80].rstrip()
+        if thread.title is not None or not any(char.isalnum() for char in title):
+            return
+        thread.title = title
         await self.store.save_thread(thread, context=context)
 
 
