@@ -2,84 +2,87 @@ name: Build and Lint
 
 on:
   push:
-    branches:
-      - main
+    branches: [main]
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   python:
-    name: Python checks (${{ matrix.project }})
+    name: Python ${{ matrix.python }} (${{ matrix.sample }})
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        project:
-          - examples/cat-lounge/backend
-          - examples/customer-support/backend
-          - examples/news-guide/backend
+        sample: [cat-lounge, customer-support, metro-map, news-guide]
+        python: ["3.11", "3.13"]
+    defaults:
+      run:
+        working-directory: examples/${{ matrix.sample }}/backend
     steps:
-      - name: Checkout
-        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-
-      - name: Set up Python
-        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          python-version: "3.13"
-
-      - name: Install dependencies (${{ matrix.project }})
-        working-directory: ${{ matrix.project }}
-        env:
-          PIP_DISABLE_PIP_VERSION_CHECK: "1"
-        run: |
-          python -m pip install --upgrade pip
-          python -m pip install ".[dev]"
-          python -m pip install mypy
-
-      - name: Syntax check (${{ matrix.project }})
-        working-directory: ${{ matrix.project }}
-        run: python -m compileall app
-
-      - name: Ruff lint (${{ matrix.project }})
-        working-directory: ${{ matrix.project }}
-        run: python -m ruff check app
-
-      - name: Ruff format check (${{ matrix.project }})
-        working-directory: ${{ matrix.project }}
-        run: |
-          python -m ruff format --check app || {
-            echo "::error ::Ruff format check failed. Run 'python -m ruff format app' locally to apply formatting.";
-            exit 1;
-          }
-
-      - name: mypy (${{ matrix.project }})
-        working-directory: ${{ matrix.project }}
-        run: python -m mypy app --ignore-missing-imports
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+          enable-cache: false
+      - run: uv sync --locked --extra dev --python "${{ matrix.python }}"
+      - run: .venv/bin/python -m compileall -q app
+      - run: .venv/bin/ruff check app
+      - run: .venv/bin/ruff format --check app
+      - run: .venv/bin/mypy app --ignore-missing-imports
+      - run: .venv/bin/python -m unittest discover -s ../../../tests -v
 
   node:
-    name: Node build (${{ matrix.project }})
+    name: Node (${{ matrix.sample }})
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        project:
-          - examples/cat-lounge/frontend
-          - examples/customer-support/frontend
-          - examples/news-guide/frontend
+        sample: [cat-lounge, customer-support, metro-map, news-guide]
+    defaults:
+      run:
+        working-directory: examples/${{ matrix.sample }}/frontend
     steps:
-      - name: Checkout
-        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-
-      - name: Use Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: "22"
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
           cache: npm
-          cache-dependency-path: ${{ matrix.project }}/package-lock.json
+          cache-dependency-path: examples/${{ matrix.sample }}/frontend/package-lock.json
+      - name: Check root launcher
+        if: matrix.sample == 'cat-lounge'
+        working-directory: .
+        run: |
+          npm ci --ignore-scripts
+          npm audit --audit-level=high
+      - name: Check sample launcher
+        working-directory: examples/${{ matrix.sample }}
+        run: |
+          npm ci --ignore-scripts
+          npm audit --audit-level=high
+      - run: npm ci --ignore-scripts
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm audit --audit-level=high
 
-      - name: Install dependencies (${{ matrix.project }})
-        working-directory: ${{ matrix.project }}
-        run: npm ci
-
-      - name: Build (${{ matrix.project }})
-        working-directory: ${{ matrix.project }}
-        run: npm run build
+  dependency-review:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
