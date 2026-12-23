@@ -1,4 +1,3 @@
-import type { Attachment } from "@openai/chatkit";
 import { Mail, Phone } from "lucide-react";
 import clsx from "clsx";
 import { useRef, useState } from "react";
@@ -9,7 +8,6 @@ import type { BookingDestinationCard, SupportView } from "../types/support";
 import type { ChatKitInstance } from "./ChatKitPanel";
 import { DEFAULT_DESTINATIONS } from "../lib/destinations";
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_SIZE_MB } from "../lib/uploads";
-import { SUPPORT_CHATKIT_API_URL } from "../lib/config";
 import { DestinationIdeasShelf } from "./customer-context/DestinationIdeasShelf";
 import { LoyaltyView } from "./customer-context/LoyaltyView";
 import { TripsView } from "./customer-context/TripsView";
@@ -221,12 +219,12 @@ export function CustomerContextPanel({
         accept="image/*"
         ref={fileInputRef}
         className="sr-only"
-        onChange={async (event) => {
+        onChange={(event) => {
           const file = event.target.files?.[0];
           if (!file) {
             return;
           }
-          await handleCustomUpload(file);
+          void handleCustomUpload(file);
           event.target.value = "";
         }}
       />

@@ -24,7 +24,7 @@ export function MapPanel() {
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [newStationName, setNewStationName] = useState("");
-  const [selectedLineId, setSelectedLineId] = useState("");
+  const [chosenLineId, setSelectedLineId] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
@@ -35,14 +35,10 @@ export function MapPanel() {
   }, []);
 
   useEffect(() => {
-    fetchMetroMap().then(setMap);
+    fetchMetroMap().then(setMap).catch((error) => console.error("Failed to load map", error));
   }, [setMap]);
 
-  useEffect(() => {
-    if (lines.length && !selectedLineId) {
-      setSelectedLineId(lines[0].id);
-    }
-  }, [lines, selectedLineId]);
+  const selectedLineId = chosenLineId || lines[0]?.id || "";
 
   const computePosition = (line: Line, currentMap: MetroMap) => {
     const lastStationId = line.stations[line.stations.length - 1];
@@ -142,7 +138,7 @@ export function MapPanel() {
       requestAnimationFrame(() => focusStation(stationId, saved));
       if (chatkit) {
         const followUpPrompt = `How would you describe the ${trimmedName} station?`;
-        chatkit.sendUserMessage({ text: followUpPrompt, newThread: true })
+        await chatkit.sendUserMessage({ text: followUpPrompt, newThread: true });
       }
     } catch (error) {
       const message =
@@ -214,7 +210,7 @@ export function MapPanel() {
                 ✕
               </button>
             </div>
-            <form className="flex flex-col gap-4" onSubmit={handleAddStation}>
+            <form className="flex flex-col gap-4" onSubmit={(event) => void handleAddStation(event)}>
               <label className="flex flex-col gap-2 text-sm font-medium text-slate-700 dark:text-slate-200">
                 Station name
                 <input

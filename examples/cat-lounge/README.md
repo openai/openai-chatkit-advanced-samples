@@ -5,7 +5,7 @@ Virtual cat caretaker demo built with ChatKit (FastAPI backend + Vite/React fron
 ## Quickstart
 
 1. Export `OPENAI_API_KEY`.
-2. From the repo root run `npm run cat-lounge` (or `cd examples/cat-lounge && npm install && npm run start`).
+2. From the repo root run `npm run cat-lounge` (or `cd examples/cat-lounge && npm ci && npm run start`).
 3. Go to http://localhost:5170
 
 ## Example prompts

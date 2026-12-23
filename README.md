@@ -11,16 +11,46 @@ You can run the following examples:
 
 ## Quickstart
 
-1. Export `OPENAI_API_KEY`.
-2. Make sure `uv` is installed.
+1. Install Node.js 24 LTS (or 22.13+), Python 3.11+, and [uv](https://docs.astral.sh/uv/getting-started/installation/) 0.14 or later.
+2. Export `OPENAI_API_KEY` in your shell. Keep this key out of browser code and `VITE_` variables.
 3. Launch an example from the repo root, or with `npm run start` from the project directory:
 
 | Example          | Command for repo root      | Command for project directory                              | URL                   |
 | ---------------- | -------------------------- | ---------------------------------------------------------- | --------------------- |
-| Cat Lounge       | `npm run cat-lounge`       | `cd examples/cat-lounge && npm install && npm run start`   | http://localhost:5170 |
-| Customer Support | `npm run customer-support` | `cd examples/customer-support && npm install && npm start` | http://localhost:5171 |
-| News Guide       | `npm run news-guide`       | `cd examples/news-guide && npm install && npm run start`   | http://localhost:5172 |
-| Metro Map        | `npm run metro-map`        | `cd examples/metro-map && npm install && npm run start`    | http://localhost:5173 |
+| Cat Lounge       | `npm run cat-lounge`       | `cd examples/cat-lounge && npm ci && npm run start`   | http://localhost:5170 |
+| Customer Support | `npm run customer-support` | `cd examples/customer-support && npm ci && npm start` | http://localhost:5171 |
+| News Guide       | `npm run news-guide`       | `cd examples/news-guide && npm ci && npm run start`   | http://localhost:5172 |
+| Metro Map        | `npm run metro-map`        | `cd examples/metro-map && npm ci && npm run start`    | http://localhost:5173 |
+
+The launchers install from the committed npm and uv lockfiles. Vite listens locally by default. If you use a tunnel, allow only its exact hostname with `__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS`. Read [Running the samples safely](SECURITY.md) before exposing a sample.
+
+## Choosing models
+
+The six interactive agents and three title agents use `gpt-6-luna`. This keeps demos inexpensive. For the hardest reasoning tasks, [GPT-6.3 Astra](https://developers.openai.com/api/docs/guides/latest-model/) is the current flagship. [GPT-6.2 Sol](https://developers.openai.com/api/docs/models/gpt-6.2-sol/) balances quality and cost for everyday tool use. Use the [model catalog](https://developers.openai.com/api/docs/models/) to compare pricing before switching.
+
+| Feature | Recommendation | Where to change it |
+| --- | --- | --- |
+| Cat care, widget actions and simple puzzles | Keep `gpt-6-luna` for short turns with focused tools or instructions. | [Cat agent](examples/cat-lounge/backend/app/cat_agent.py), [puzzle agent](examples/news-guide/backend/app/agents/puzzle_agent.py) |
+| Cat images | The [image generation tool](https://developers.openai.com/api/docs/guides/tools-image-generation/) currently uses its service default. For faster generation, set the tool's `model` to `gpt-image-2.5-flare`. Use `gpt-image-2.5-sunburst` for precise edits. Keep the agent's text model and match the three partial images in the tool and stream converter. | [ImageGeneration](examples/cat-lounge/backend/app/cat_agent.py), [stream converter](examples/cat-lounge/backend/app/server.py) |
+| Airline support, image attachments and itinerary changes | Try `gpt-6.2-sol` for image interpretation and multi-step bookings. Evaluate `gpt-6.3-astra` for complex rebooking constraints. Check that each confirmed change happens once. | [Support agent](examples/customer-support/backend/app/support_agent.py) |
+| Dictation | Keep [`gpt-transcribe`](https://developers.openai.com/api/docs/guides/speech-to-text/) for the completed audio clip the composer sends. | [Transcription handler](examples/customer-support/backend/app/server.py) |
+| Metro routes and map edits | Try `gpt-6.3-astra` for competing route constraints and multi-step edits. Validate station IDs and route annotations against the map. | [Metro agent](examples/metro-map/backend/app/agents/metro_map_agent.py) |
+| Article retrieval and event search | Try `gpt-6.2-sol` when combining sources or resolving dates. Check citations against the local articles and event records. | [News agent](examples/news-guide/backend/app/agents/news_agent.py), [event finder](examples/news-guide/backend/app/agents/event_finder_agent.py) |
+| First-turn titles | Keep `gpt-6-luna` with low reasoning effort for these short background tasks. Cat Lounge sets the title directly from the chosen name. | [Support](examples/customer-support/backend/app/title_agent.py), [Metro](examples/metro-map/backend/app/agents/title_agent.py), [News](examples/news-guide/backend/app/agents/title_agent.py) |
+
+To try a recommendation, edit the agent's `model=` argument or its `MODEL` constant and restart the backend. Compare tool arguments, time to first response, and cost on the same prompts. These recommendations reflect documented capabilities and have not been benchmarked on the samples.
+
+## Local checks
+
+Run `npm ci && npm run lint && npm run typecheck && npm run build` in an example's `frontend` directory. In its `backend` directory, run the following checks. The tests use in-process requests and a placeholder key.
+
+```sh
+uv sync --locked --extra dev
+uv run --locked --extra dev ruff check app
+uv run --locked --extra dev ruff format --check app
+uv run --locked --extra dev mypy app --ignore-missing-imports
+uv run --locked --extra dev python -m unittest discover -s ../../../tests -v
+```
 
 ## Feature index
 

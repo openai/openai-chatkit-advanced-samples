@@ -12,7 +12,7 @@ This document explains how to customize the ChatKit starter template that lives 
 ---
 
 ## Prerequisites
-- Node.js 20+
+- Node.js 24 LTS (or 22.13+)
 - Python 3.11+
 - [uv](https://docs.astral.sh/uv/getting-started/installation/) (recommended) or `pip`
 - OpenAI API key exported as `OPENAI_API_KEY`
@@ -34,7 +34,7 @@ This document explains how to customize the ChatKit starter template that lives 
 2. **Frontend**
    ```bash
    cd frontend
-   npm install
+   npm ci
    npm run dev
    ```
    The Vite server listens on `http://127.0.0.1:5170`.
@@ -45,4 +45,4 @@ This document explains how to customize the ChatKit starter template that lives 
      export VITE_CHATKIT_API_DOMAIN_KEY=domain_pk_local_dev
      ```
    - When deploying, register your dev or production domain at [platform.openai.com/settings/organization/security/domain-allowlist](https://platform.openai.com/settings/organization/security/domain-allowlist) and replace the placeholder with the generated `domain_pk_...` value.
-   - Mirror the domain inside `frontend/vite.config.ts` by adding it to `server.allowedHosts`.
+   - For a development tunnel, set `__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS` to its exact hostname before starting Vite.

@@ -1,6 +1,6 @@
 import { ChatKit, useChatKit } from "@openai/chatkit-react";
 import type { StartScreenPrompt } from "@openai/chatkit";
-import { useCallback, useRef } from "react";
+import { useCallback, useLayoutEffect, useRef } from "react";
 
 import type { CustomerProfile } from "../hooks/useCustomerContext";
 import type { ColorScheme } from "../hooks/useColorScheme";
@@ -52,7 +52,7 @@ export function ChatKitPanel({
   );
 
   const handleEffect = useCallback(
-    ({ name, data }: { name: string; data: Record<string, unknown> }) => {
+    ({ name, data = {} }: { name: string; data?: Record<string, unknown> }) => {
       if (name === "customer_profile/update") {
         const nextProfile = data.profile as CustomerProfile | undefined;
         if (nextProfile) {
@@ -117,7 +117,9 @@ export function ChatKitPanel({
     },
     onEffect: handleEffect,
   });
-  chatkitRef.current = chatkit;
+  useLayoutEffect(() => {
+    chatkitRef.current = chatkit;
+  }, [chatkit]);
 
   return (
     <div className="relative h-full w-full overflow-hidden border border-slate-200/60 bg-white shadow-card dark:border-slate-800/70 dark:bg-slate-900">

@@ -1,7 +1,7 @@
 import { ChatKit, useChatKit } from "@openai/chatkit-react";
 import clsx from "clsx";
-import type { Command, Widgets } from "@openai/chatkit";
-import { useCallback, useMemo, useRef } from "react";
+import type { Command } from "@openai/chatkit";
+import { useCallback, useLayoutEffect, useMemo, useRef } from "react";
 
 import {
   CHATKIT_API_DOMAIN_KEY,
@@ -91,7 +91,7 @@ export function ChatKitPanel({
   const handleWidgetAction = useCallback(
     async (
       action: { type: string; payload?: Record<string, unknown> },
-      widgetItem: { id: string; widget: Widgets.Card | Widgets.ListView }
+      widgetItem: { id: string }
     ) => {
       const chatkit = chatkitRef.current;
       if (!chatkit) {
@@ -124,9 +124,9 @@ export function ChatKitPanel({
     [refresh, handleStatusUpdate, activeThread]
   );
 
-  const handleClientEffect = useCallback(({name, data}: {
+  const handleClientEffect = useCallback(({ name, data = {} }: {
     name: string;
-    data: Record<string, unknown>;
+    data?: Record<string, unknown>;
   }) => {
       if (name === "update_cat_status") {
         const catState = data.state as CatStatePayload | undefined;
@@ -136,12 +136,12 @@ export function ChatKitPanel({
       }
 
       if (name === "cat_say") {
-        const message = String(data.message ?? "");
+        const message = typeof data.message === "string" ? data.message : "";
         if (message) {
           setSpeech({message});
         }
       }
-    }, [])
+    }, [handleStatusUpdate, setSpeech]);
 
   const chatkit = useChatKit({
     api: { url: CHATKIT_API_URL, domainKey: CHATKIT_API_DOMAIN_KEY },
@@ -170,8 +170,8 @@ export function ChatKitPanel({
     },
     commands: {
       enabled: true,
-      onSearch: async (query) =>
-        commandMatchesQuery(CARE_COMMAND, query) ? [CARE_COMMAND] : [],
+      onSearch: (query) =>
+        Promise.resolve(commandMatchesQuery(CARE_COMMAND, query) ? [CARE_COMMAND] : []),
       onSelect: async (command) => {
         switch (command.id) {
           case "care":
@@ -210,7 +210,9 @@ export function ChatKitPanel({
     },
     onEffect: handleClientEffect,
   });
-  chatkitRef.current = chatkit;
+  useLayoutEffect(() => {
+    chatkitRef.current = chatkit;
+  }, [chatkit]);
 
   return (
     <div className={clsx("relative h-full w-full overflow-hidden", className)}>

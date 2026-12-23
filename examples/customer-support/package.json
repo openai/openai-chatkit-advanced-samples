@@ -3,10 +3,10 @@
   "private": true,
   "scripts": {
     "start": "concurrently --kill-others-on-fail --names backend,frontend \"npm run backend\" \"npm run frontend\"",
-    "frontend": "npm --prefix frontend install && npm --prefix frontend run dev",
+    "frontend": "npm --prefix frontend ci && npm --prefix frontend run dev",
     "backend": "./scripts/run-backend.sh"
   },
   "devDependencies": {
-    "concurrently": "^9.1.2"
+    "concurrently": "^10.1.0"
   }
 }

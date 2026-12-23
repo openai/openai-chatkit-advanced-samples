@@ -54,8 +54,6 @@ export const TOOL_CHOICES: ToolOption[] = [
     label: "Event finder",
     icon: "calendar",
     placeholderOverride: "Anything happening this weekend?",
-    // @ts-ignore
-    // TODO: add to public API
     persistent: true,
   },
   {
@@ -64,7 +62,6 @@ export const TOOL_CHOICES: ToolOption[] = [
     shortLabel: "Puzzle",
     icon: "atom",
     placeholderOverride: "Give me a puzzle to solve",
-    // @ts-ignore
     persistent: true,
   },
 ];

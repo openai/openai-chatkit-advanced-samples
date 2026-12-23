@@ -9,7 +9,7 @@ This Vite + React client wraps the ChatKit web component in a slim list UI so yo
 - Styling: `src/index.css` (Tailwind layers)
 
 ## Requirements
-- Node.js 20+
+- Node.js 24 LTS (or 22.13+)
 - Backend API running locally (defaults to `http://127.0.0.1:8000`).
 
 ## Environment Variables
@@ -19,7 +19,7 @@ Optional overrides include `VITE_CHATKIT_API_URL`, `VITE_CAT_STATE_API_URL`, and
 ## Install & Run
 
 ```bash
-npm install
+npm ci
 npm run dev
 ```
 

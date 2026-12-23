@@ -1,7 +1,7 @@
 import { create } from "zustand";
 
 import { X_UNIT, Y_UNIT, type MetroMap } from "../lib/map";
-import type { ReactFlowInstance } from "reactflow";
+import type { ReactFlowInstance } from "@xyflow/react";
 
 type InteractionMode = "select" | "pan";
 
@@ -34,7 +34,7 @@ export const useMapStore = create<MapState>((set, get) => ({
   fitView: () => {
     const instance = get().reactFlow;
     if (!instance) return;
-    instance.fitView({
+    void instance.fitView({
       padding: 0.2,
       minZoom: 0.55,
       maxZoom: 1.4,
@@ -55,7 +55,7 @@ export const useMapStore = create<MapState>((set, get) => ({
     const y = station.y * Y_UNIT;
     const zoom = Math.max(1.05, Math.min(1.3, instance.getZoom() + 0.1));
 
-    instance.setCenter(x, y, { zoom, duration: 800 });
+    void instance.setCenter(x, y, { zoom, duration: 800 });
   },
   locationSelectLineId: null,
   setLocationSelectLineId: (lineId) => {

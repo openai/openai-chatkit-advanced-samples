@@ -18,9 +18,9 @@ export function useTags() {
   }, []);
 
   const search = useCallback(
-    async (query: string) => {
+    (query: string) => {
       if (!loaded) {
-        return [];
+        return Promise.resolve([]);
       }
       const normalized = query.trim().toLowerCase();
       const matchingTags = normalized
@@ -31,18 +31,18 @@ export function useTags() {
             return titleMatch || idMatch || groupMatch;
           })
         : tags;
-      return matchingTags.map((tag) => tag.entity);
+      return Promise.resolve(matchingTags.map((tag) => tag.entity));
     },
     [loaded, tags]
   );
 
   const getPreview = useCallback(
-    async (entity: Entity) => {
+    (entity: Entity) => {
       if (!loaded) {
-        return { preview: null };
+        return Promise.resolve({ preview: null });
       }
       const match = tags.find((tag) => tag.entity.id === entity.id);
-      return { preview: match?.preview ?? null };
+      return Promise.resolve({ preview: match?.preview ?? null });
     },
     [loaded, tags]
   );

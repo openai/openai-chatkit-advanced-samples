@@ -12,7 +12,7 @@ type OverviewViewProps = {
 export function OverviewView({
   profile,
   onViewChange,
-}: OverviewViewProps): JSX.Element {
+}: OverviewViewProps) {
   return (
     <div className="space-y-6">
       <div className="rounded-3xl border border-slate-200 bg-white/80 p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900/70">

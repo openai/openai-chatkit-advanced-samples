@@ -5,7 +5,7 @@ Chat-driven GUI updates for a metro map using a React Flow canvas that lets the 
 ## Quickstart
 
 1. Export `OPENAI_API_KEY` (and `VITE_CHATKIT_API_DOMAIN_KEY=domain_pk_local_dev` for local).
-2. From the repo root run `npm run metro-map` (or `cd examples/metro-map && npm install && npm run start`).
+2. From the repo root run `npm run metro-map` (or `cd examples/metro-map && npm ci && npm run start`).
 3. Go to http://localhost:5173
 
 ## Example prompts

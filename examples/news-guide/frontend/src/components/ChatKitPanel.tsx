@@ -1,7 +1,7 @@
-import { ChatKit, useChatKit, Widgets, type Entity } from "@openai/chatkit-react";
+import { ChatKit, useChatKit, type Entity } from "@openai/chatkit-react";
 import type { Command } from "@openai/chatkit";
 import clsx from "clsx";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import {
@@ -87,24 +87,16 @@ export function ChatKitPanel({
   const handleWidgetAction = useCallback(
     async (
       action: { type: string; payload?: Record<string, unknown> },
-      widgetItem: { id: string; widget: Widgets.Card | Widgets.ListView }
+      widgetItem: { id: string }
     ) => {
-      switch (action.type) {
-        case "open_article": {
-          const id = action.payload?.id;
-          if (typeof id === "string" && id) {
-            navigate(`/article/${id}`);
-            const chatkit = chatkitRef.current;
-
-              if (chatkit) {
-                if (id !== lastActionedArticle) {
-                  await chatkit.sendCustomAction(action, widgetItem.id);
-                  setLastActionedArticle(id);
-                }
-              }
-            }
-            break;
-        }
+      if (action.type !== "open_article") return;
+      const id = action.payload?.id;
+      if (typeof id !== "string" || !id) return;
+      void navigate(`/article/${id}`);
+      const chatkit = chatkitRef.current;
+      if (chatkit && id !== lastActionedArticle) {
+        await chatkit.sendCustomAction(action, widgetItem.id);
+        setLastActionedArticle(id);
       }
     },
     [navigate, lastActionedArticle]
@@ -115,7 +107,7 @@ export function ChatKitPanel({
       const rawId = entity.data?.["article_id"];
       const articleId = typeof rawId === "string" ? rawId.trim() : "";
       if (articleId) {
-        navigate(`/article/${articleId}`);
+        void navigate(`/article/${articleId}`);
       }
     },
     [navigate]
@@ -153,10 +145,8 @@ export function ChatKitPanel({
     },
     commands: {
       enabled: true,
-      onSearch: async (query) =>
-        commandMatchesQuery(FIND_EVENTS_COMMAND, query)
-          ? [FIND_EVENTS_COMMAND]
-          : [],
+      onSearch: (query) =>
+        Promise.resolve(commandMatchesQuery(FIND_EVENTS_COMMAND, query) ? [FIND_EVENTS_COMMAND] : []),
       onSelect: async (command) => {
         if (command.id === "find-events") {
           return { type: "menu", commands: EVENT_RANGE_COMMANDS };
@@ -191,7 +181,9 @@ export function ChatKitPanel({
       onChatKitReady?.(chatkit);
     },
   });
-  chatkitRef.current = chatkit;
+  useLayoutEffect(() => {
+    chatkitRef.current = chatkit;
+  }, [chatkit]);
 
   return (
     <div className={clsx("relative h-full w-full overflow-hidden", className)}>

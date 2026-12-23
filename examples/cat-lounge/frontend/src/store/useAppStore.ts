@@ -68,7 +68,7 @@ function syncSchemeWithDocument(scheme: ColorScheme) {
 }
 
 function celebrateReveal() {
-  confetti({
+  void confetti({
     particleCount: 50,
     spread: 100,
     origin: { y: 0.7 },
@@ -109,7 +109,7 @@ export const useAppStore = create<AppState>((set, get) => {
         (prev.energy < 10 || prev.happiness < 10 || prev.cleanliness < 10) &&
         (update.energy === 10 && update.happiness === 10 && update.cleanliness === 10)) {
         const heart = confetti.shapeFromText({ text: '❤️', scalar: 2 });
-        confetti({
+        void confetti({
           scalar: 2,
           particleCount: 10,
           flat: true,

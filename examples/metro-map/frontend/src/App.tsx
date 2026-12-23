@@ -1,4 +1,3 @@
-import clsx from "clsx";
 import { Outlet, Route, Routes } from "react-router-dom";
 
 import { ChatKitPanel } from "./components/ChatKitPanel";
