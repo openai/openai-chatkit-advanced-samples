@@ -5,14 +5,14 @@ description = "FastAPI backend service for ChatKit boilerplate"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
-    "fastapi>=0.168.1",
+    "fastapi>=0.168.4",
     "httpx>=0.29.0",
     "uvicorn[standard]>=0.58.0",
     "openai>=3.76.1",
-    "openai-agents>=0.27.0",
+    "openai-agents>=0.29.0",
     "openai-chatkit>=1.6.6",
     "pydantic>=2.14.4",
-    "python-multipart>=0.0.34",
+    "python-multipart>=0.0.37",
 ]
 
 [project.optional-dependencies]
