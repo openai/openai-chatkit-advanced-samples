@@ -164,7 +164,7 @@ function LandingGrid({ articles, loading, error, onSelect }: LandingGridProps) {
     content = <StatusMessage message={error} tone="error" />;
   } else if (!articles.length) {
     content = (
-      <StatusMessage message="No dispatches yet. Add entries to backend/app/content/articles.json." />
+      <StatusMessage message="No dispatches yet. Add entries to backend/app/data/articles.json." />
     );
   } else {
     const [featured, ...rest] = articles;

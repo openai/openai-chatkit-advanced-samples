@@ -28,7 +28,7 @@ class ArticleMetadata(BaseModel):
     title: str
     heroImage: str
     heroImageUrl: str
-    url: str
+    url: str = Field(default_factory=lambda data: f"/article/{data['id']}")
     filename: str
     date: datetime
     author: str
