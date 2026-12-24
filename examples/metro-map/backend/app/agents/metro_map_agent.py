@@ -4,7 +4,7 @@ import logging
 from datetime import datetime
 from typing import Annotated
 
-from agents import Agent, RunContextWrapper, StopAtTools, function_tool
+from agents import Agent, ModelSettings, RunContextWrapper, StopAtTools, function_tool
 from chatkit.agents import AgentContext, ClientToolCall
 from chatkit.types import (
     Annotation,
@@ -15,6 +15,7 @@ from chatkit.types import (
     ProgressUpdateEvent,
     ThreadItemDoneEvent,
 )
+from openai.types.shared import Reasoning
 from pydantic import BaseModel, ConfigDict, Field
 
 from ..data.metro_map_store import Line, MetroMap, MetroMapStore, Station
@@ -288,7 +289,8 @@ async def get_selected_stations(
 metro_map_agent = Agent[MetroAgentContext](
     name="metro_map",
     instructions=INSTRUCTIONS,
-    model="gpt-6-luna",
+    model="gpt-6.3-astra",
+    model_settings=ModelSettings(reasoning=Reasoning(effort="medium"), verbosity="low"),
     tools=[
         # Retrieve map data
         get_map,

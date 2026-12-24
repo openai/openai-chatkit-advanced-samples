@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Dict
 
-from agents import Agent, RunContextWrapper, StopAtTools, function_tool
+from agents import Agent, ModelSettings, RunContextWrapper, StopAtTools, function_tool
 from chatkit.agents import AgentContext
 from chatkit.types import (
     AssistantMessageContent,
@@ -11,6 +11,7 @@ from chatkit.types import (
     ClientEffectEvent,
     ThreadItemDoneEvent,
 )
+from openai.types.shared import Reasoning
 
 from .airline_state import AirlineStateManager
 from .flight_cancellation import cancellation_card
@@ -222,7 +223,8 @@ def build_support_agent(
     ]
 
     return Agent[AgentContext](
-        model="gpt-6-luna",
+        model="gpt-6.2-sol",
+        model_settings=ModelSettings(reasoning=Reasoning(effort="medium"), verbosity="low"),
         name="OpenSkies Concierge",
         instructions=SUPPORT_AGENT_INSTRUCTIONS,
         tools=tools,  # type: ignore[arg-type]

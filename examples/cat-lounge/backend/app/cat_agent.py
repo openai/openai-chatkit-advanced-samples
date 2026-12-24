@@ -390,7 +390,11 @@ cat_agent = Agent[CatAgentContext](
         # Outputs interactive widget output with partially agent-generated content.
         suggest_cat_names,
         # Image generation
-        ImageGenerationTool(tool_config=ImageGeneration(type="image_generation", partial_images=3)),
+        ImageGenerationTool(
+            tool_config=ImageGeneration(
+                type="image_generation", model="gpt-image-2.6-flare", partial_images=3
+            )
+        ),
     ],
     # Stop inference after tool calls with widget outputs to prevent repetition.
     tool_use_behavior=StopAtTools(

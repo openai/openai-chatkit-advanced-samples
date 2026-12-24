@@ -4,7 +4,7 @@ import logging
 from datetime import datetime
 from typing import Annotated, List
 
-from agents import Agent, RunContextWrapper, StopAtTools, function_tool
+from agents import Agent, ModelSettings, RunContextWrapper, StopAtTools, function_tool
 from chatkit.agents import AgentContext
 from chatkit.types import (
     AssistantMessageContent,
@@ -12,6 +12,7 @@ from chatkit.types import (
     ProgressUpdateEvent,
     ThreadItemDoneEvent,
 )
+from openai.types.shared import Reasoning
 from pydantic import BaseModel, ConfigDict, Field
 
 from ..agents.event_finder_agent import event_finder_agent
@@ -76,7 +77,7 @@ INSTRUCTIONS = """
     Suggest a next step—such as related articles or follow-up angles—whenever it adds value.
 """
 
-MODEL = "gpt-6-luna"
+MODEL = "gpt-6.2-sol"
 FEATURED_PAGE_ID = "featured"
 
 
@@ -329,6 +330,7 @@ def _load_current_page_records(
 
 news_agent = Agent[NewsAgentContext](
     model=MODEL,
+    model_settings=ModelSettings(reasoning=Reasoning(effort="medium"), verbosity="low"),
     name="Foxhollow Dispatch News Guide",
     instructions=INSTRUCTIONS,
     tools=[

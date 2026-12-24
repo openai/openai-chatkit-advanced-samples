@@ -26,19 +26,22 @@ The launchers install from the committed npm and uv lockfiles. Vite listens loca
 
 ## Choosing models
 
-The six interactive agents and three title agents use `gpt-6-luna`. This keeps demos inexpensive. For the hardest reasoning tasks, [GPT-6.3 Astra](https://developers.openai.com/api/docs/guides/latest-model/) is the current flagship. [GPT-6.2 Sol](https://developers.openai.com/api/docs/models/gpt-6.2-sol/) balances quality and cost for everyday tool use. Use the [model catalog](https://developers.openai.com/api/docs/models/) to compare pricing before switching.
+Use [GPT-6.2 Sol](https://developers.openai.com/api/docs/models/gpt-6.2-sol/) for everyday tool use, [GPT-6.3 Astra](https://developers.openai.com/api/docs/models/gpt-6.3-astra/) for complex routes and [GPT-6 Luna](https://developers.openai.com/api/docs/models/gpt-6-luna/) for short, focused tasks. The [model selection guide](https://developers.openai.com/api/docs/guides/model-selection/) explains the tradeoffs.
 
-| Feature | Recommendation | Where to change it |
+| Feature | Default | Where to change it |
 | --- | --- | --- |
-| Cat care, widget actions and simple puzzles | Keep `gpt-6-luna` for short turns with focused tools or instructions. | [Cat agent](examples/cat-lounge/backend/app/cat_agent.py), [puzzle agent](examples/news-guide/backend/app/agents/puzzle_agent.py) |
-| Cat images | The [image generation tool](https://developers.openai.com/api/docs/guides/tools-image-generation/) currently uses its service default. For faster generation, set the tool's `model` to `gpt-image-2.5-flare`. Use `gpt-image-2.5-sunburst` for precise edits. Keep the agent's text model and match the three partial images in the tool and stream converter. | [ImageGeneration](examples/cat-lounge/backend/app/cat_agent.py), [stream converter](examples/cat-lounge/backend/app/server.py) |
-| Airline support, image attachments and itinerary changes | Try `gpt-6.2-sol` for image interpretation and multi-step bookings. Evaluate `gpt-6.3-astra` for complex rebooking constraints. Check that each confirmed change happens once. | [Support agent](examples/customer-support/backend/app/support_agent.py) |
-| Dictation | Keep [`gpt-transcribe`](https://developers.openai.com/api/docs/guides/speech-to-text/) for the completed audio clip the composer sends. | [Transcription handler](examples/customer-support/backend/app/server.py) |
-| Metro routes and map edits | Try `gpt-6.3-astra` for competing route constraints and multi-step edits. Validate station IDs and route annotations against the map. | [Metro agent](examples/metro-map/backend/app/agents/metro_map_agent.py) |
-| Article retrieval and event search | Try `gpt-6.2-sol` when combining sources or resolving dates. Check citations against the local articles and event records. | [News agent](examples/news-guide/backend/app/agents/news_agent.py), [event finder](examples/news-guide/backend/app/agents/event_finder_agent.py) |
-| First-turn titles | Keep `gpt-6-luna` with low reasoning effort for these short background tasks. Cat Lounge sets the title directly from the chosen name. | [Support](examples/customer-support/backend/app/title_agent.py), [Metro](examples/metro-map/backend/app/agents/title_agent.py), [News](examples/news-guide/backend/app/agents/title_agent.py) |
+| Cat care and widgets | `gpt-6-luna` | [Cat agent](examples/cat-lounge/backend/app/cat_agent.py) |
+| Cat images | [`gpt-image-2.6-flare`](https://developers.openai.com/api/docs/models/gpt-image-2.6-flare/) for interactive generation | [Image tool](examples/cat-lounge/backend/app/cat_agent.py) |
+| Airline support, attachments and bookings | `gpt-6.2-sol` | [Support agent](examples/customer-support/backend/app/support_agent.py) |
+| Dictation | [`gpt-transcribe`](https://developers.openai.com/api/docs/guides/speech-to-text/) for recorded clips | [Transcription handler](examples/customer-support/backend/app/server.py) |
+| Metro routes and map edits | `gpt-6.3-astra` | [Metro agent](examples/metro-map/backend/app/agents/metro_map_agent.py) |
+| Articles and local events | `gpt-6.2-sol` | [News agent](examples/news-guide/backend/app/agents/news_agent.py), [event finder](examples/news-guide/backend/app/agents/event_finder_agent.py) |
+| Puzzles | `gpt-6-luna` | [Puzzle agent](examples/news-guide/backend/app/agents/puzzle_agent.py) |
+| Conversation titles | `gpt-6-luna` with low reasoning effort | [Support](examples/customer-support/backend/app/title_agent.py), [Metro](examples/metro-map/backend/app/agents/title_agent.py), [News](examples/news-guide/backend/app/agents/title_agent.py) |
 
-To try a recommendation, edit the agent's `model=` argument or its `MODEL` constant and restart the backend. Compare tool arguments, time to first response, and cost on the same prompts. These recommendations reflect documented capabilities and have not been benchmarked on the samples.
+The samples use medium reasoning effort and low verbosity for Sol and Astra. For a [lower-cost demo](https://developers.openai.com/api/docs/models/), set an agent’s `model=` argument or `MODEL` constant to `"gpt-6-luna"` and restart that backend.
+
+Cat Lounge sets its title from the cat’s name. Its image model is configured separately on the image tool. Keep the partial image count in sync with the [stream converter](examples/cat-lounge/backend/app/server.py).
 
 ## Local checks
 
