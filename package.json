@@ -1,6 +1,7 @@
 {
   "name": "openai-chatkit-sample-apps",
   "private": true,
+  "type": "module",
   "scripts": {
     "cat-lounge": "npm --prefix examples/cat-lounge ci && npm --prefix examples/cat-lounge start",
     "customer-support": "npm --prefix examples/customer-support ci && npm --prefix examples/customer-support start",

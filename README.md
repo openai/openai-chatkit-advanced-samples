@@ -77,6 +77,6 @@ npm run test --if-present
 npm run build
 ```
 
-For the [browser layout check](tests/layout.mjs), install the test dependency with `npm ci` at the repository root. From the built `frontend` directory, run `node ../../../tests/layout.mjs`. The test uses Chrome, local fixtures and a stand-in ChatKit element. Set `CHROME_PATH` to use a different Chromium executable.
+For the [browser layout check](tests/layout.ts), install the test dependency with `npm ci` at the repository root. From the built `frontend` directory, run `node --experimental-strip-types ../../../tests/layout.ts`. The test uses Chrome, local fixtures and a stand-in ChatKit element. Set `CHROME_PATH` to use a different Chromium executable.
 
 [GitHub Actions](.github/workflows/ci.yml) runs these checks on pull requests and pushes to `main`. It tests Python 3.11 and 3.15, uses Node.js 24, and audits the npm dependencies.

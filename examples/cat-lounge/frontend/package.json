@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "lint": "biome lint --error-on-warnings .",
     "typecheck": "tsc --noEmit",
-    "test": "node --test"
+    "test": "node --experimental-strip-types --test"
   },
   "engines": {
     "node": "^22.13.0 || >=24",
