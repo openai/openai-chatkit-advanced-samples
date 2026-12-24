@@ -36,7 +36,6 @@ export const useMapStore = create<MapState>((set, get) => ({
     if (!instance) return;
     void instance.fitView({
       padding: "10%",
-      minZoom: 0.55,
       maxZoom: 1.4,
       duration: 800,
     });
