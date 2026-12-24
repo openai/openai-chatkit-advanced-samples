@@ -105,7 +105,7 @@ export function CustomerContextPanel({
     try {
       const file = await imageUrlToFile(
         destination.preview_data_url ?? destination.image_url,
-        `${destination.name}.png`
+        `${destination.name}.webp`
       );
       if (file.size > MAX_UPLOAD_BYTES) {
         setUploadError(
@@ -246,6 +246,6 @@ async function imageUrlToFile(url: string, filename: string): Promise<File> {
   const response = await fetch(url);
   if (!response.ok) throw new Error("Unable to load the destination photo.");
   const blob = await response.blob();
-  const mimeType = blob.type || "image/png";
+  const mimeType = blob.type || "image/webp";
   return new File([blob], filename, { type: mimeType });
 }

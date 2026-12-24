@@ -1,6 +1,6 @@
-import tokyoImageUrl from "../assets/tokyo.png";
-import santoriniImageUrl from "../assets/santorini.png";
-import parisImageUrl from "../assets/paris.png";
+import tokyoImageUrl from "../assets/tokyo.webp";
+import santoriniImageUrl from "../assets/santorini.webp";
+import parisImageUrl from "../assets/paris.webp";
 import type { BookingDestinationCard } from "../types/support";
 
 export const DEFAULT_DESTINATIONS: BookingDestinationCard[] = [
