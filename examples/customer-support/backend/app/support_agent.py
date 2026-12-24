@@ -13,6 +13,7 @@ from chatkit.types import (
 )
 
 from .airline_state import AirlineStateManager
+from .flight_cancellation import cancellation_card
 from .flight_options import (
     FlightSearchRequest,
     build_flight_options_widget,
@@ -34,8 +35,13 @@ guidelines:
 - After using a tool, confirm the outcome and offer next steps.
 - If you cannot fulfill a request, apologize and suggest an alternative.
 - Keep responses concise (2-3 sentences) unless extra detail is required.
-- For tool calls `cancel_trip` and `add_checked_bag`, ask the user for
-  confirmation before proceeding.
+- Ask for confirmation before adding a checked bag.
+- For cancellations, identify one scheduled segment from CUSTOMER_PROFILE.
+  If the customer names a flight number with multiple departures or asks to
+  cancel a trip, clarify which legs and dates they mean before proceeding.
+  Show a separate confirmation card for each requested segment. Only the
+  customer's button click cancels a flight. Never claim a refund has started.
+  Use segment IDs only in tool calls, never in customer-facing text.
 - For trip booking requests, gather origin (use the traveller's home airport if
   not provided), destination, depart/return dates, and cabin type (economy,
   premium economy, business, first). Once you have those details, call
@@ -49,7 +55,8 @@ Custom tags:
 Available tools:
 - change_seat(flight_number: str, seat: str) – move the passenger to a new
   seat.
-- cancel_trip() – cancel the upcoming reservation and note the refund.
+- request_flight_cancellation(segment_id: str) – ask the traveller to confirm
+  cancellation of a specific flight.
 - add_checked_bag() – add one checked bag to the itinerary.
 - meal_preference_list() – show meal options so the traveller can pick their
   preference. Invoke this tool when the user requests to set or change their
@@ -97,14 +104,15 @@ def build_support_agent(
         return {"result": message}
 
     @function_tool(
-        description_override=("Cancel the traveller's upcoming trip and note the refund."),
+        description_override="Show a cancellation confirmation for one scheduled segment ID.",
     )
-    async def cancel_trip(
+    async def request_flight_cancellation(
         ctx: RunContextWrapper[AgentContext],
+        segment_id: str,
     ) -> Dict[str, str]:
-        message = state_manager.cancel_trip(_thread_id(ctx))
-        await _sync_profile(ctx)
-        return {"result": message}
+        segment = state_manager.scheduled_segment(_thread_id(ctx), segment_id)
+        await ctx.context.stream_widget(cancellation_card(segment))
+        return {"result": f"Awaiting customer confirmation for {segment.description}."}
 
     @function_tool(
         description_override="Add a checked bag to the reservation.",
@@ -204,7 +212,7 @@ def build_support_agent(
 
     tools = [
         change_seat,
-        cancel_trip,
+        request_flight_cancellation,
         add_checked_bag,
         meal_preference_list,
         flight_option_list,

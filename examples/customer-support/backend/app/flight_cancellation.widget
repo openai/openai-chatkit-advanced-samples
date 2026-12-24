@@ -1,0 +1,5 @@
+{
+  "version": "1.0",
+  "name": "flight_cancellation",
+  "template": "{\n  \"type\": \"Card\",\n  \"children\": [{\"type\": \"Text\", \"value\": {{ text | tojson }}}]\n  {% if not resolved %},\n  \"confirm\": {\n    \"label\": \"Cancel this flight\",\n    \"action\": {\n      \"type\": {{ actionType | tojson }},\n      \"handler\": \"server\",\n      \"payload\": {\"choice\": \"cancel\", \"segment_id\": {{ segmentId | tojson }}}\n    }\n  },\n  \"cancel\": {\n    \"label\": \"Keep this flight\",\n    \"action\": {\n      \"type\": {{ actionType | tojson }},\n      \"handler\": \"server\",\n      \"payload\": {\"choice\": \"keep\", \"segment_id\": {{ segmentId | tojson }}}\n    }\n  }\n  {% endif %}\n}"
+}

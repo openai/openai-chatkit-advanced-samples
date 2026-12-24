@@ -53,8 +53,8 @@ const TRIP_PROMPTS: StartScreenPrompt[] = [
     icon: "lightbulb",
   },
   {
-    label: "Cancel trip",
-    prompt: "Cancel my upcoming trip and request a refund.",
+    label: "Cancel a flight",
+    prompt: "I need to cancel one flight. Which flights are on my itinerary?",
     icon: "sparkle",
   },
   {

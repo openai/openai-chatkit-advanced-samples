@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Dict, List
+from uuid import uuid4
 
 
 def _now_iso() -> str:
@@ -19,6 +20,14 @@ class FlightSegment:
     arrival_time: str
     seat: str
     status: str = "Scheduled"
+    segment_id: str = field(default_factory=lambda: uuid4().hex)
+
+    @property
+    def description(self) -> str:
+        return (
+            f"{self.flight_number} from {self.origin} to {self.destination} "
+            f"on {self.date} at {self.departure_time} (seat {self.seat})"
+        )
 
     def cancel(self) -> None:
         self.status = "Cancelled"
@@ -158,12 +167,18 @@ class AirlineStateManager:
         )
         return f"Seat updated to {segment.seat} on flight {segment.flight_number}."
 
-    def cancel_trip(self, thread_id: str) -> str:
-        profile = self.get_profile(thread_id)
-        for segment in profile.segments:
-            segment.cancel()
-        profile.log("Trip cancelled at customer request.", kind="warning")
-        return "The reservation has been cancelled. Refund processing will begin immediately."
+    def scheduled_segment(self, thread_id: str, segment_id: str) -> FlightSegment:
+        for segment in self.get_profile(thread_id).segments:
+            if segment.segment_id == segment_id and segment.status == "Scheduled":
+                return segment
+        raise ValueError("No matching scheduled flight on this itinerary.")
+
+    def cancel_segment(self, thread_id: str, segment_id: str) -> str:
+        segment = self.scheduled_segment(thread_id, segment_id)
+        segment.cancel()
+        message = f"Cancelled {segment.description}."
+        self.get_profile(thread_id).log(message, kind="warning")
+        return message
 
     def add_bag(self, thread_id: str) -> str:
         profile = self.get_profile(thread_id)
