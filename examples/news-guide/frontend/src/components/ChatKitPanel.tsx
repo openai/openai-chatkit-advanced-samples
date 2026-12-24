@@ -1,6 +1,5 @@
 import { ChatKit, useChatKit, type Entity } from "@openai/chatkit-react";
 import type { Command } from "@openai/chatkit";
-import clsx from "clsx";
 import { useCallback, useLayoutEffect, useMemo, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 
@@ -15,13 +14,6 @@ import {
 import { LORA_SOURCES } from "../lib/fonts";
 import { useTags } from "../hooks/useTags";
 import { useAppStore } from "../store/useAppStore";
-
-export type ChatKit = ReturnType<typeof useChatKit>;
-
-type ChatKitPanelProps = {
-  onChatKitReady: (chatkit: ChatKit) => void;
-  className?: string;
-};
 
 const FIND_EVENTS_COMMAND: Command = {
   id: "find-events",
@@ -46,10 +38,7 @@ const commandMatchesQuery = (command: Command, query: string) => {
   );
 };
 
-export function ChatKitPanel({
-  onChatKitReady,
-  className,
-}: ChatKitPanelProps) {
+export function ChatKitPanel() {
   const chatkitRef = useRef<ReturnType<typeof useChatKit> | null>(null);
   const navigate = useNavigate();
   const { search, getPreview } = useTags();
@@ -172,16 +161,13 @@ export function ChatKitPanel({
     onError: ({ error }) => {
       console.error("ChatKit error", error);
     },
-    onReady: () => {
-      onChatKitReady?.(chatkit);
-    },
   });
   useLayoutEffect(() => {
     chatkitRef.current = chatkit;
   }, [chatkit]);
 
   return (
-    <div className={clsx("relative h-full w-full overflow-hidden", className)}>
+    <div className="relative h-full w-full flex-1 overflow-hidden">
       <ChatKit control={chatkit.control} className="block h-full w-full" />
     </div>
   );
