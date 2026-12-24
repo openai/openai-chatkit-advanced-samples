@@ -12,15 +12,17 @@ const browser = await chromium.launch(
 try {
   const page = await browser.newPage();
   page.setDefaultTimeout(5000);
-  const errors = [];
+  const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
+  await page.addInitScript(() => {
+    customElements.define("openai-chatkit", class extends HTMLElement {
+      setOptions() {}
+    });
+  });
   await page.route("**/*", (route) => {
     const { pathname } = new URL(route.request().url());
     if (pathname.endsWith("/chatkit.js")) {
-      return route.fulfill({
-        contentType: "text/javascript",
-        body: 'customElements.define("openai-chatkit", class extends HTMLElement { setOptions() {} })',
-      });
+      return route.fulfill({ status: 204 });
     }
     if (pathname === "/support/customer") {
       return route.fulfill({ json: { customer: { name: "Jordan Miles", scenario_date: "2025-10-01" } } });
@@ -53,7 +55,8 @@ try {
     }
     if (sample === "metro-map") {
       await page.waitForFunction(() => {
-        const map = document.querySelector(".react-flow").getBoundingClientRect();
+        const map = document.querySelector(".react-flow")?.getBoundingClientRect();
+        if (!map) return false;
         const stations = [...document.querySelectorAll(".StationNode")];
         return stations.length > 0 && stations.every((station) => {
           const { left, top, right, bottom } = station.getBoundingClientRect();

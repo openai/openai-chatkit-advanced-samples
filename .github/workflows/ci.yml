@@ -76,7 +76,8 @@ jobs:
       - run: npm run typecheck
       - run: npm run test --if-present
       - run: npm run build
-      - run: node ../../../tests/layout.mjs
+      - run: npm run typecheck -- --ignoreConfig --types node ../../../tests/layout.ts
+      - run: node --experimental-strip-types ../../../tests/layout.ts
       - run: npm audit --audit-level=high
 
   dependency-review:

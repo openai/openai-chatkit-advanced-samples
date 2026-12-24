@@ -1,16 +1,23 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { runnerImport } from "vite";
+import type { CatStatePayload } from "../src/lib/cat";
 
-const { module: { useAppStore } } = await runnerImport("./src/store/useAppStore.ts");
+const { module: { useAppStore } } = await runnerImport<typeof import("../src/store/useAppStore")>(
+  "./src/store/useAppStore.ts"
+);
 const state = useAppStore.getState;
-const cat = (threadId, name) => ({ ...useAppStore.getInitialState().cat, threadId, name });
-const reply = (value) => globalThis.Response.json({ cat: value });
+const cat = (threadId: string, name: string): CatStatePayload => ({
+  ...useAppStore.getInitialState().cat,
+  threadId,
+  name,
+});
+const reply = (value: CatStatePayload) => Response.json({ cat: value });
 
 afterEach(() => state().setThreadId(null));
 
 test("a name selection supersedes the initial load without a second fetch", async (t) => {
-  const load = Promise.withResolvers();
+  const load = Promise.withResolvers<Response>();
   const fetch = t.mock.method(globalThis, "fetch", () => load.promise);
   const loading = state().setThreadId("A");
   state().onEffect({
@@ -30,7 +37,7 @@ test("switching threads clears the old cat and ignores late messages", async (t)
   await state().setThreadId("A");
   const data = { state: state().cat, message: "Meow", flash: "Fed Miso" };
   state().onEffect({ name: "cat_say", data });
-  assert.equal(state().speech.message, "Meow");
+  assert.equal(state().speech?.message, "Meow");
 
   const loading = state().setThreadId("B");
   assert.equal(state().cat.name, "Unnamed Cat");
@@ -44,7 +51,7 @@ test("switching threads clears the old cat and ignores late messages", async (t)
 });
 
 test("an older load stays obsolete even when returning to the same thread", async (t) => {
-  const first = Promise.withResolvers();
+  const first = Promise.withResolvers<Response>();
   const fetch = t.mock.method(globalThis, "fetch", async () => reply(cat("A", "New")));
   fetch.mock.mockImplementationOnce(() => first.promise);
   const loading = state().setThreadId("A");
