@@ -77,17 +77,6 @@ export function ChatKitPanel({
     [cat.cleanliness, cat.energy, cat.happiness]
   );
 
-  const handleStatusUpdate = useCallback(
-    (state: CatStatePayload, flash?: string) => {
-      applyUpdate(state);
-
-      if (flash) {
-        setFlashMessage(flash);
-      }
-    },
-    [applyUpdate, setFlashMessage]
-  );
-
   const handleWidgetAction = useCallback(
     async (
       action: { type: string; payload?: Record<string, unknown> },
@@ -114,34 +103,32 @@ export function ChatKitPanel({
         // Send the server action.
         await chatkit.sendCustomAction(action, widgetItem.id);
         // Then fetch the latest cat status so that we can reflect the update client-side.
-        const data = await refresh();
-        if (data) {
-          handleStatusUpdate(data, `Now called ${data.name}`);
+        const data = await refresh(activeThread);
+        if (data && useAppStore.getState().cat === data) {
+          setFlashMessage(`Now called ${data.name}`);
         }
         return;
       }
     },
-    [refresh, handleStatusUpdate, activeThread]
+    [refresh, setFlashMessage, activeThread]
   );
 
-  const handleClientEffect = useCallback(({ name, data = {} }: {
-    name: string;
-    data?: Record<string, unknown>;
-  }) => {
-      if (name === "update_cat_status") {
-        const catState = data.state as CatStatePayload | undefined;
-        if (catState) {
-          handleStatusUpdate(catState, data.flash as string | undefined);
-        }
-      }
+  const handleClientEffect = useCallback(
+    ({ name, data = {} }: { name: string; data?: Record<string, unknown> }) => {
+      const catState = data.state as CatStatePayload | undefined;
+      if (!catState || catState.threadId !== useAppStore.getState().threadId) return;
 
-      if (name === "cat_say") {
-        const message = typeof data.message === "string" ? data.message : "";
-        if (message) {
-          setSpeech({message});
+      if (name === "update_cat_status") {
+        applyUpdate(catState);
+        if (typeof data.flash === "string" && data.flash) {
+          setFlashMessage(data.flash);
         }
+      } else if (name === "cat_say" && typeof data.message === "string" && data.message) {
+        setSpeech({ message: data.message });
       }
-    }, [handleStatusUpdate, setSpeech]);
+    },
+    [applyUpdate, setFlashMessage, setSpeech]
+  );
 
   const chatkit = useChatKit({
     api: { url: CHATKIT_API_URL, domainKey: CHATKIT_API_DOMAIN_KEY },
