@@ -8,6 +8,6 @@
     "metro-map": "npm --prefix examples/metro-map ci && npm --prefix examples/metro-map start"
   },
   "devDependencies": {
-    "concurrently": "^10.1.0"
+    "playwright-core": "^1.66.0"
   }
 }

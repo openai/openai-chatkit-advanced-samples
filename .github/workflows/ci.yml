@@ -61,8 +61,7 @@ jobs:
           node-version: "24"
           cache: npm
           cache-dependency-path: examples/${{ matrix.sample }}/frontend/package-lock.json
-      - name: Check root launcher
-        if: matrix.sample == 'cat-lounge'
+      - name: Install browser test tools
         working-directory: .
         run: |
           npm ci --ignore-scripts
@@ -77,6 +76,7 @@ jobs:
       - run: npm run typecheck
       - run: npm run test --if-present
       - run: npm run build
+      - run: node ../../../tests/layout.mjs
       - run: npm audit --audit-level=high
 
   dependency-review:
