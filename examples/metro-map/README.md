@@ -17,11 +17,10 @@ Chat-driven GUI updates for a metro map using a React Flow canvas that lets the 
 
 ## Features
 
-- Map sync + lookup tools: `get_map`, `list_lines`, `list_stations`, `get_line_route`, `get_station` keep the agent grounded in the latest network data.
-- Selection-aware replies: the agent calls the `get_selected_stations` client tool to pull the user’s current canvas selection before continuing a response, handled in `onClientTool` ([ChatKitPanel.tsx](frontend/src/components/ChatKitPanel.tsx), [metro_map_agent.py](backend/app/agents/metro_map_agent.py)).
-- Plan-a-route responses attach entity sources that are shown as inline annotations for each station in the recommended path so ChatKit can keep the canvas focused on the stops being discussed.
-- Station creation flow: `show_line_selector` streams a clickable `line.select` widget, the server stashes `<LINE_SELECTED>`, and `add_station` triggers a widget update and a client tool call to refresh the canvas and focus the new stop.
-- Location placement helper: after a line is chosen, a `location_select_mode` client effect flips the UI into placement mode so users pick start/end of line for insertion.
+- The agent reads the shared map with `get_map`, `list_lines`, `list_stations` and `get_station`.
+- `plan_route` checks each pair of stops against the lines on the map. Click a station source in the reply to focus it.
+- The **Add station** form sends a name and line ID to `POST /map/stations`. The form and the agent both use the same [station placement code](backend/app/data/metro_map_store.py). Reload another tab to see the latest additions.
+- In chat, `show_line_selector` lets you choose a line. Use the arrows to pick an end. The agent’s `add_station` tool sends the updated map to the app. Switching conversations clears the arrows.
 - Progress updates: initial map fetch streams a quick progress event while loading line data.
 - Entity tags: station @-mentions in the composer add `<STATION_TAG>` content for the agent and can be clicked to focus the station on the canvas. Users can trigger tag search by typing "@" in the composer or clicking the "@" button.
 - Custom header action: a right-side icon toggles dark/light themes in the ChatKit header.

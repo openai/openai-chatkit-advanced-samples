@@ -39,22 +39,21 @@ export async function fetchMetroMap(): Promise<MetroMap> {
   return data.map;
 }
 
-export async function updateMetroMap(map: MetroMap): Promise<MetroMap> {
-  const response = await fetch(MAP_API_URL, {
+export async function addStation(
+  name: string,
+  lineId: string
+): Promise<{ map: MetroMap; stationId: string }> {
+  const response = await fetch(`${MAP_API_URL}/stations`, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({ map }),
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name, lineId }),
   });
-
   if (!response.ok) {
-    throw new Error(`Failed to update metro map (${response.status})`);
+    throw new Error(`Failed to add station (${response.status})`);
   }
-
-  const data = (await response.json()) as { map?: MetroMap };
-  if (!data.map) {
-    throw new Error("Metro map payload missing in response.");
+  const data = (await response.json()) as { map?: MetroMap; stationId?: string };
+  if (!data.map || !data.stationId) {
+    throw new Error("Station missing from the response.");
   }
-  return data.map;
+  return { map: data.map, stationId: data.stationId };
 }

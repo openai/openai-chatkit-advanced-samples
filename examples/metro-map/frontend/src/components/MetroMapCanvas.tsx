@@ -220,7 +220,7 @@ function StationNode({ data, selected }: NodeProps<Node<StationNodeData>>) {
         return;
       }
       const positionLabel = position === "start" ? "beginning" : "end";
-      const message = `I would like to add the station to the ${positionLabel} of the ${line.name} line.`;
+      const message = `I would like to add the station to the ${positionLabel} of the ${line.name}.`;
       chatkit
         .sendUserMessage({ text: message })
         .catch((error) => console.error("Failed to send location selection.", error));

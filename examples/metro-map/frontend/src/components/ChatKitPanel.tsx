@@ -1,5 +1,4 @@
 import { ChatKit, type HeaderOption, useChatKit, type Entity } from "@openai/chatkit-react";
-import clsx from "clsx";
 import { useCallback, useMemo } from "react";
 
 import {
@@ -14,13 +13,6 @@ import type { MetroMap } from "../lib/map";
 import { useAppStore } from "../store/useAppStore";
 import { useMapStore } from "../store/useMapStore";
 
-export type ChatKit = ReturnType<typeof useChatKit>;
-
-type ChatKitPanelProps = {
-  onChatKitReady: (chatkit: ChatKit) => void;
-  className?: string;
-};
-
 const useStartScreenOption = () => {
   const selectedStationIds = useMapStore((state) => state.selectedStationIds);
   const prompts = useMemo(() => {
@@ -34,10 +26,7 @@ const useStartScreenOption = () => {
   return { prompts, greeting };
 };
 
-export function ChatKitPanel({
-  onChatKitReady,
-  className,
-}: ChatKitPanelProps) {
+export function ChatKitPanel() {
   const theme = useAppStore((state) => state.scheme);
   const activeThread = useAppStore((state) => state.threadId);
   const setThreadId = useAppStore((state) => state.setThreadId);
@@ -130,23 +119,20 @@ export function ChatKitPanel({
 
   const handleClientEffect = useCallback(
     ({ name, data = {} }: { name: string; data?: Record<string, unknown> }) => {
-      if (name === "location_select_mode") {
-        const lineId = data.lineId as string | undefined;
-        if (lineId) {
-          setLocationSelectLineId(lineId);
-        }
+      const isCurrentThread = () => data.threadId === useAppStore.getState().threadId;
+      if (name === "location_select_mode" && isCurrentThread() && typeof data.lineId === "string") {
+        setLocationSelectLineId(data.lineId);
       }
-      if (name === "add_station") {
-        const stationId = data.stationId as string | undefined;
-        const nextMap = data.map as MetroMap | undefined;
+      if (name === "add_station" && data.map) {
+        // The map is shared. Placement and focus belong to one conversation.
+        setMap(data.map as MetroMap);
+        if (!isCurrentThread()) return;
         clearLocationSelectMode();
-
-        if (nextMap) {
-          setMap(nextMap);
-        }
-
-        if (stationId) {
-          requestAnimationFrame(() => focusStation(stationId, nextMap));
+        const stationId = data.stationId;
+        if (typeof stationId === "string") {
+          requestAnimationFrame(() => {
+            if (isCurrentThread()) focusStation(stationId);
+          });
         }
       }
     },
@@ -194,13 +180,16 @@ export function ChatKitPanel({
     },
     onClientTool: handleClientTool,
     onThreadChange: ({ threadId }) => {
-      setThreadId(threadId);
+      if (threadId !== useAppStore.getState().threadId) {
+        clearLocationSelectMode();
+        unlockInteraction();
+        setThreadId(threadId);
+      }
     },
     onError: ({ error }) => {
       console.error("ChatKit error", error);
     },
     onReady: () => {
-      onChatKitReady?.(chatkit);
       setChatkit(chatkit);
     },
     onEffect: handleClientEffect,
@@ -213,7 +202,7 @@ export function ChatKitPanel({
   });
 
   return (
-    <div className={clsx("flex-1 relative h-full w-full overflow-hidden py-1 pr-1", className)}>
+    <div className="flex-1 relative h-full w-full overflow-hidden py-1 pr-1">
       <ChatKit control={chatkit.control} className="block h-full w-full" />
     </div>
   );

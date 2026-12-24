@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass
+from itertools import pairwise
 from pathlib import Path
 from typing import Literal
 
@@ -81,12 +82,15 @@ class MetroMapStore:
     def dump_for_client(self) -> dict:
         return self.map.model_dump(mode="json")
 
-    # -- Mutations ------------------------------------------------------------
-    def set_map(self, map: MetroMap):
-        self.map = map
-        self._station_lookup = {station.id: station for station in self.map.stations}
-        self._line_lookup = {line.id: line for line in self.map.lines}
+    def resolve_route(self, ids: list[str]) -> list[Station]:
+        edges = {pair for line in self.map.lines for pair in pairwise(line.stations)}
+        if len(ids) < 2 or any(
+            (a, b) not in edges and (b, a) not in edges for a, b in pairwise(ids)
+        ):
+            raise ValueError("I couldn't connect those stops. Please check the route on the map.")
+        return [self._station_lookup[station_id] for station_id in ids]
 
+    # -- Mutations ------------------------------------------------------------
     def add_station(
         self,
         station_name: str,
@@ -94,6 +98,9 @@ class MetroMapStore:
         append: bool = True,
         description: str = "",
     ) -> tuple[MetroMap, Station]:
+        station_name = station_name.strip().title()
+        if not station_name:
+            raise ValueError("Enter a station name.")
         normalized_line_id = self._normalize_id(line_id)
         line = self._line_lookup.get(line_id) or self._line_lookup.get(normalized_line_id)
         if line is None or len(line.stations) == 0:
