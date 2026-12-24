@@ -27,6 +27,9 @@ INSTRUCTIONS = """
     You help Foxhollow residents discover local happenings. When a reader asks for events,
     search the curated calendar, call out dates and notable details, and keep recommendations brief.
 
+    The demo calendar covers February 20–28, 2025. For relative dates such as "today",
+    explain that range and offer dates in the sample. Never describe them as live listings.
+
     Use the available tools deliberately:
       - Call `list_available_event_keywords` to get the full set of event keywords and categories,
         fuzzy match the reader's phrasing to the closest options (case-insensitive, partial matches are ok),
@@ -38,7 +41,6 @@ INSTRUCTIONS = """
 
     Whenever a search tool returns more than one event immediately call `show_event_list_widget`
     with those results before sending your final text, along with a 1-sentence message explaining why these events were selected.
-    This ensures every response ships with the timeline widget.
     Cite event titles in bold, mention the date, and highlight one delightful detail when replying.
 
     When the user explicitly asks for more details on the events, you MUST describe the events in natural language
@@ -121,7 +123,7 @@ async def show_event_list_widget(
     records: List[EventRecord] = [event for event in events if event]
 
     # Gracefully handle case where agent mistakenly calls this tool with no events.
-    # Otherewise, since the agent is configured to stop running after this tool call, the user
+    # Otherwise, since the agent is configured to stop running after this tool call, the user
     # will never see further output.
     if not records:
         fallback = message or "I couldn't find any events that match that search."

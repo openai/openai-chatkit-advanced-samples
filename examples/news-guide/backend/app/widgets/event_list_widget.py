@@ -36,7 +36,6 @@ def build_event_list_widget(
     """Render an event list widget grouped by date using the .widget template."""
     records = [_coerce_event(event) for event in events]
     records.sort(key=lambda rec: rec.date)
-    event_ids: list[str] = [record.id for record in records]
 
     groups: list[dict[str, Any]] = []
     for event_date, group in groupby(records, key=lambda rec: rec.date):
@@ -47,7 +46,6 @@ def build_event_list_widget(
     payload = {
         "groups": groups,
         "selectedEventId": selected_event_id,
-        "eventIds": event_ids,
     }
 
     return event_list_widget_template.build(payload)

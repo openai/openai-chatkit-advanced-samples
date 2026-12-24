@@ -19,12 +19,11 @@ from chatkit.types import (
     AssistantMessageItem,
     Attachment,
     ThreadItemDoneEvent,
-    ThreadItemUpdated,
+    ThreadItemReplacedEvent,
     ThreadMetadata,
     ThreadStreamEvent,
     UserMessageItem,
     WidgetItem,
-    WidgetRootUpdated,
 )
 from openai import APIError
 from openai.types.responses import ResponseInputContentParam
@@ -34,7 +33,7 @@ from .agents.news_agent import NewsAgentContext, news_agent
 from .agents.puzzle_agent import PuzzleAgentContext, puzzle_agent
 from .agents.title_agent import title_agent
 from .data.article_store import ArticleStore
-from .data.event_store import EventRecord, EventStore
+from .data.event_store import EventStore
 from .memory_store import MemoryStore
 from .request_context import RequestContext
 from .thread_item_converter import NewsGuideThreadItemConverter
@@ -90,6 +89,8 @@ class NewsAssistantServer(ChatKitServer[RequestContext]):
         sender: WidgetItem | None,
         context: RequestContext,
     ) -> AsyncIterator[ThreadStreamEvent]:
+        if not isinstance(action.payload, dict):
+            return
         if action.type == "open_article":
             async for event in self._handle_open_article_action(thread, action, context):
                 yield event
@@ -134,7 +135,7 @@ class NewsAssistantServer(ChatKitServer[RequestContext]):
         context: RequestContext,
     ) -> AsyncIterator[ThreadStreamEvent]:
         article_id = action.payload.get("id")
-        if not article_id:
+        if not isinstance(article_id, str) or not article_id:
             return
 
         metadata = self.article_store.get_metadata(article_id)
@@ -158,37 +159,18 @@ class NewsAssistantServer(ChatKitServer[RequestContext]):
         action: Action[str, Any],
         sender: WidgetItem | None,
     ) -> AsyncIterator[ThreadStreamEvent]:
-        selected_event_id = action.payload.get("id")
-        event_ids = [
-            event
-            for event in (action.payload.get("event_ids") or [])
-            if isinstance(event, str) and event
+        if not sender:
+            return
+        selected_id = action.payload.get("id")
+        # Each event row is keyed by its ID. Keep the list from the stored card.
+        rows = sender.widget.model_dump().get("children") or []
+        events = [
+            event for row in rows if (event := self.event_store.get_event(row.get("key", "")))
         ]
-        is_selected = bool(action.payload.get("is_selected"))
-        record = self.event_store.get_event(selected_event_id) if selected_event_id else None
-
-        # If the event is already selected, no need to show the details again.
-        if is_selected or not record or not event_ids or not sender:
+        if not any(event.id == selected_id for event in events):
             return
-
-        records: list[EventRecord] = []
-        for event_id in event_ids:
-            record = self.event_store.get_event(event_id)
-            if record:
-                records.append(record)
-
-        updated_widget = build_event_list_widget(
-            records,
-            selected_event_id=selected_event_id,
-        )
-
-        if not updated_widget:
-            return
-
-        yield ThreadItemUpdated(
-            item_id=sender.id,
-            update=WidgetRootUpdated(widget=updated_widget),
-        )
+        widget = build_event_list_widget(events, selected_event_id=selected_id)
+        yield ThreadItemReplacedEvent(item=sender.model_copy(update={"widget": widget}))
 
     def _select_agent(
         self,
@@ -220,6 +202,7 @@ class NewsAssistantServer(ChatKitServer[RequestContext]):
             thread=thread,
             store=self.store,
             articles=self.article_store,
+            events=self.event_store,
             request_context=context,
         )
         return news_agent, news_context

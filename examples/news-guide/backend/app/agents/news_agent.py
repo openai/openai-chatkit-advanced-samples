@@ -5,7 +5,6 @@ from datetime import datetime
 from typing import Annotated, List
 
 from agents import Agent, ModelSettings, RunContextWrapper, StopAtTools, function_tool
-from chatkit.agents import AgentContext
 from chatkit.types import (
     AssistantMessageContent,
     AssistantMessageItem,
@@ -15,7 +14,7 @@ from chatkit.types import (
 from openai.types.shared import Reasoning
 from pydantic import BaseModel, ConfigDict, Field
 
-from ..agents.event_finder_agent import event_finder_agent
+from ..agents.event_finder_agent import EventFinderContext, event_finder_agent
 from ..agents.puzzle_agent import puzzle_agent
 from ..data.article_store import ArticleMetadata, ArticleRecord, ArticleStore
 from ..widgets.article_list_widget import build_article_list_widget
@@ -59,7 +58,7 @@ INSTRUCTIONS = """
         or ask questions about "this page".
       - Use `search_articles_by_tags` only when the reader explicitly references tags/sections (e.g., "show me everything tagged parks"); otherwise skip it.
       - Default to `search_articles_by_keywords` to match metadata (titles, subtitles, tags, keywords) to the reader's asks.
-      - Use `search_articles_by_exact_text` when the reader quote a phrase or wants an exact content match.
+      - Use `search_articles_by_exact_text` when the reader quotes a phrase or wants an exact content match.
       - After fetching story candidates, prefer `show_article_list_widget` with the returned articles fetched using
         `search_articles_by_tags` or `search_articles_by_keywords` or `search_articles_by_exact_text` and a message
         that explains why these articles were selected for the reader right now.
@@ -81,7 +80,7 @@ MODEL = "gpt-6.2-sol"
 FEATURED_PAGE_ID = "featured"
 
 
-class NewsAgentContext(AgentContext):
+class NewsAgentContext(EventFinderContext):
     model_config = ConfigDict(arbitrary_types_allowed=True)
     articles: Annotated[ArticleStore, Field(exclude=True)]
 

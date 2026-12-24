@@ -53,7 +53,7 @@ export const TOOL_CHOICES: ToolOption[] = [
     id: "event_finder",
     label: "Event finder",
     icon: "calendar",
-    placeholderOverride: "Anything happening this weekend?",
+    placeholderOverride: "What’s on for February 22, 2025?",
     persistent: true,
   },
   {
