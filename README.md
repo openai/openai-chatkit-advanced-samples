@@ -4,8 +4,8 @@ Each sample pairs a React and Vite frontend with a FastAPI server. The server us
 
 ## Quickstart
 
-1. Install Node.js 24 LTS or Node.js 22 (22.13+), npm 9+, Python 3.11+, and [uv](https://docs.astral.sh/uv/getting-started/installation/) 0.14 or later.
-2. Set `OPENAI_API_KEY` in the shell that starts the backend. Keep it out of browser code and `VITE_` variables. Chat, image generation, and transcription use the OpenAI API and may incur charges.
+1. Use a Bash shell on macOS, Linux or WSL. Install Node.js 24 LTS or Node.js 22 (22.13+), npm 9+, Python 3.11+, and [uv](https://docs.astral.sh/uv/getting-started/installation/) 0.14 or later.
+2. Set `OPENAI_API_KEY` in the shell that starts the backend. Keep it out of browser code and `VITE_` variables. The launcher unsets the key for the frontend and the backend dependency installer. Chat, image generation, and transcription use the OpenAI API and may incur charges.
 3. Run one command from the repository root. Open the local URL once both servers are ready.
 
 | Sample | Try this first | Command | App | API port |
@@ -15,7 +15,7 @@ Each sample pairs a React and Vite frontend with a FastAPI server. The server us
 | [News Guide](examples/news-guide) | Open a story and ask for a summary | `npm run news-guide` | [localhost:5172](http://localhost:5172) | 8002 |
 | [Metro Map](examples/metro-map) | Plan a route and click a station source | `npm run metro-map` | [localhost:5173](http://localhost:5173) | 8003 |
 
-From a sample directory, `npm ci && npm start` runs the same launcher. It installs the frontend and backend from their lockfiles. The apps include a local ChatKit domain key and use Vite to proxy requests to the backend. Stop both servers with Ctrl+C. Restarting the backend resets the in-memory data.
+From a sample directory, `npm ci --ignore-scripts && npm start` runs the same launcher. It installs the frontend and backend from their lockfiles. The apps include a local ChatKit domain key and use Vite to proxy requests to the backend. Stop both servers with Ctrl+C. Restarting the backend resets the in-memory data.
 
 These demos use fictional data and unauthenticated endpoints. Read [Running the samples safely](SECURITY.md#running-the-samples-safely) before exposing a sample to other users.
 
@@ -70,7 +70,7 @@ uv run --locked python -m unittest discover -s tests -v
 Run the frontend checks from the same sample’s `frontend` directory. The lint command runs [Biome](biome.json) with React and type-aware rules. The type check uses TypeScript 7.
 
 ```sh
-npm ci
+npm ci --ignore-scripts
 npm run lint
 npm run typecheck
 npm run test --if-present
