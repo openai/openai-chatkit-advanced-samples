@@ -7,7 +7,7 @@ import type { CustomerProfile } from "../hooks/useCustomerContext";
 import type { BookingDestinationCard, SupportView } from "../types/support";
 import type { ChatKitInstance } from "./ChatKitPanel";
 import { DEFAULT_DESTINATIONS } from "../lib/destinations";
-import { MAX_UPLOAD_BYTES, MAX_UPLOAD_SIZE_MB } from "../lib/uploads";
+import { IMAGE_ATTACHMENT_ACCEPT, MAX_UPLOAD_BYTES, MAX_UPLOAD_SIZE_MB } from "../lib/uploads";
 import { DestinationIdeasShelf } from "./customer-context/DestinationIdeasShelf";
 import { LoyaltyView } from "./customer-context/LoyaltyView";
 import { TripsView } from "./customer-context/TripsView";
@@ -108,7 +108,7 @@ export function CustomerContextPanel({
       );
       if (file.size > MAX_UPLOAD_BYTES) {
         setUploadError(
-          `Use an image under ${MAX_UPLOAD_SIZE_MB}MB so it streams quickly.`
+          `Choose an image up to ${MAX_UPLOAD_SIZE_MB} MB.`
         );
         return;
       }
@@ -127,9 +127,13 @@ export function CustomerContextPanel({
   };
 
   const handleCustomUpload = async (file: File) => {
+    if (!Object.hasOwn(IMAGE_ATTACHMENT_ACCEPT, file.type)) {
+      setUploadError("Choose a PNG, JPEG or WebP image.");
+      return;
+    }
     if (file.size > MAX_UPLOAD_BYTES) {
       setUploadError(
-        `Use an image under ${MAX_UPLOAD_SIZE_MB}MB so it streams quickly.`
+        `Choose an image up to ${MAX_UPLOAD_SIZE_MB} MB.`
       );
       return;
     }
@@ -221,7 +225,7 @@ export function CustomerContextPanel({
       </div>
       <input
         type="file"
-        accept="image/*"
+        accept={Object.keys(IMAGE_ATTACHMENT_ACCEPT).join(",")}
         ref={fileInputRef}
         className="sr-only"
         onChange={(event) => {

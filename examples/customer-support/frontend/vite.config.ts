@@ -9,10 +9,8 @@ export default defineConfig({
   server: {
     port: 5171,
     proxy: {
-      "/support": {
-        target: backendTarget,
-        changeOrigin: true,
-      },
+      // Keep the browser's host when FastAPI builds the attachment URLs.
+      "/support": { target: backendTarget, changeOrigin: false },
     },
   },
 });
