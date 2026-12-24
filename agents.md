@@ -1,48 +1,43 @@
-# ChatKit Integration Guide
+# How the ChatKit samples work
 
-This document explains how to customize the ChatKit starter template that lives in this repository. It covers the React client wrapper, the server-side integration that powers agent responses, and the widgets/actions system that unlocks richer UI. The goal is to keep everything you need in one place so you can ship quickly without hunting through code comments.
+Choose a sample in the [quickstart](README.md#quickstart). Each directory under `examples/` contains a complete app. Paths below are relative to that directory.
 
----
+## Follow a request
 
-## Quick Reference
-- **Frontend entry point**: `frontend/src/main.tsx`
-- **ChatKit config helper**: `frontend/src/lib/config.ts`
-- **FastAPI entry point**: `backend/app/main.py`
+1. The React app renders `frontend/src/components/ChatKitPanel.tsx`. Its `useChatKit` options set the API URL, composer, theme and event handlers. Change the starter prompts in `frontend/src/lib/config.ts`.
+2. Vite forwards local API requests according to `frontend/vite.config.ts`. The FastAPI endpoint in `backend/app/main.py` passes the request to the ChatKit server.
+3. In `backend/app/server.py`, `respond` reads recent thread items, converts them to agent input and streams the result. For an example that includes the open article, see the [News Guide server](examples/news-guide/backend/app/server.py).
+4. Agent tools can send messages, stream widgets or change sample data. The [Cat Lounge agent](examples/cat-lounge/backend/app/cat_agent.py) sends a client effect after feeding the cat. The [React store](examples/cat-lounge/frontend/src/store/useAppStore.ts) uses it to update the active cat’s stats.
 
----
+## Choose the interaction
 
-## Prerequisites
-- Node.js 24 LTS (or 22.13+)
-- Python 3.11+
-- [uv](https://docs.astral.sh/uv/getting-started/installation/) (recommended) or `pip`
-- OpenAI API key exported as `OPENAI_API_KEY`
-- ChatKit domain key exported as `VITE_CHATKIT_API_DOMAIN_KEY` (any non-empty placeholder during local dev; use the real key from the allowlist in production)
+- **Use a server action for a decision that changes data.** The [flight confirmation](examples/customer-support/backend/app/flight_cancellation.py) identifies one departure. The [server](examples/customer-support/backend/app/server.py) checks the saved card before applying the choice and streaming a receipt.
+- **Use a client action for navigation.** News Guide’s [article picker](examples/news-guide/frontend/src/components/ChatKitPanel.tsx) opens the story and forwards the action so the conversation can offer a summary.
+- **Use a client tool when the agent needs a result from the browser.** Metro Map’s [client tool](examples/metro-map/frontend/src/components/ChatKitPanel.tsx) returns the selected station IDs.
+- **Use an effect for a one-way update.** The [Support panel](examples/customer-support/frontend/src/hooks/useCustomerContext.ts) shows profile changes immediately and ignores updates from another conversation.
 
----
+## Run the servers separately
 
-## Local Project Setup
+For Cat Lounge, set `OPENAI_API_KEY` in the backend shell and run these commands from the repository root.
 
-1. **Backend**
-   ```bash
-   cd backend
-   uv sync
-   export OPENAI_API_KEY="sk-proj-..."
-   uv run uvicorn app.main:app --reload --port 8000
-   ```
-   The API listens on `http://127.0.0.1:8000`.
+```sh
+cd examples/cat-lounge/backend
+uv sync --locked
+uv run --locked uvicorn app.main:app --reload --port 8000
+```
 
-2. **Frontend**
-   ```bash
-   cd frontend
-   npm ci
-   npm run dev
-   ```
-   The Vite server listens on `http://127.0.0.1:5170`.
+In a second terminal, start the frontend from the repository root.
 
-3. **Domain allowlisting**
-   - For local development, export any non-empty string so the SDK sees a key:
-     ```bash
-     export VITE_CHATKIT_API_DOMAIN_KEY=domain_pk_local_dev
-     ```
-   - When deploying, register your dev or production domain at [platform.openai.com/settings/organization/security/domain-allowlist](https://platform.openai.com/settings/organization/security/domain-allowlist) and replace the placeholder with the generated `domain_pk_...` value.
-   - For a development tunnel, set `__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS` to its exact hostname before starting Vite.
+```sh
+cd examples/cat-lounge/frontend
+npm ci
+npm run dev
+```
+
+Open [localhost:5170](http://localhost:5170). For another sample, change both directories and use its API port from the [quickstart table](README.md#quickstart). If you move the backend to another port, set `BACKEND_URL` to its full origin before starting Vite.
+
+## Domains and access
+
+Local development uses the domain key already set in each sample. Before sharing a demo, follow the [safety guidance](SECURITY.md#running-the-samples-safely). Register the exact domain on the [ChatKit domain allowlist](https://platform.openai.com/settings/organization/security/domain-allowlist). Set the resulting public domain key in `VITE_CHATKIT_API_DOMAIN_KEY`, or `VITE_SUPPORT_CHATKIT_API_DOMAIN_KEY` for Customer Support. Keep `OPENAI_API_KEY` on the server.
+
+If you use a development tunnel, set `__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS` to the exact tunnel hostname before starting Vite. Keep the frontend and API behind the same origin for the two-phase photo upload flow.
