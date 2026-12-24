@@ -4,7 +4,6 @@ import clsx from "clsx";
 import { ChatKitPanel, type ChatKitInstance } from "./ChatKitPanel";
 import { CustomerContextPanel } from "./CustomerContextPanel";
 import { ThemeToggle } from "./ThemeToggle";
-import type { CustomerProfile } from "../hooks/useCustomerContext";
 import { useCustomerContext } from "../hooks/useCustomerContext";
 import type { ColorScheme } from "../hooks/useColorScheme";
 import { SUPPORT_GREETINGS, SUPPORT_STARTER_PROMPTS } from "../lib/config";
@@ -40,13 +39,6 @@ export default function Home({ scheme, onThemeChange }: HomeProps) {
   const handleWidgetActionComplete = useCallback(() => {
     void refresh();
   }, [refresh]);
-
-  const handleProfileEffect = useCallback(
-    (nextProfile: CustomerProfile) => {
-      setProfile(nextProfile);
-    },
-    [setProfile]
-  );
 
   const startScreen = useMemo(
     () => ({
@@ -85,7 +77,7 @@ export default function Home({ scheme, onThemeChange }: HomeProps) {
                 prompts={startScreen.prompts}
                 onThreadChange={handleThreadChange}
                 onResponseCompleted={handleResponseCompleted}
-                onProfileUpdate={handleProfileEffect}
+                onProfileUpdate={setProfile}
                 onWidgetActionComplete={handleWidgetActionComplete}
                 onChatKitReady={setChatkit}
               />

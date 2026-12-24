@@ -18,7 +18,7 @@ type ChatKitPanelProps = {
   prompts: StartScreenPrompt[];
   onThreadChange: (threadId: string | null) => void;
   onResponseCompleted: () => void;
-  onProfileUpdate: (profile: CustomerProfile) => void;
+  onProfileUpdate: (profile: CustomerProfile, threadId: string) => void;
   onWidgetActionComplete?: () => void;
   onChatKitReady?: (chatkit: ChatKitInstance) => void;
 };
@@ -55,8 +55,8 @@ export function ChatKitPanel({
     ({ name, data = {} }: { name: string; data?: Record<string, unknown> }) => {
       if (name === "customer_profile/update") {
         const nextProfile = data.profile as CustomerProfile | undefined;
-        if (nextProfile) {
-          onProfileUpdate(nextProfile);
+        if (nextProfile && typeof data.threadId === "string") {
+          onProfileUpdate(nextProfile, data.threadId);
         }
       }
     },
