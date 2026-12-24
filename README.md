@@ -56,6 +56,8 @@ uv run --locked python -m unittest discover -s ../../../tests -v
 uv run --locked python -m unittest discover -s tests -v
 ```
 
+The browser check uses the built frontend and a local stand-in for ChatKit. Install test tools with `npm ci` at the repository root, then run `node ../../../tests/layout.mjs` from a sample’s `frontend` directory. It uses Chrome by default. Set `CHROME_PATH` to use a different Chromium executable.
+
 ## Feature index
 
 ### Server tool calls to retrieve application data for inference

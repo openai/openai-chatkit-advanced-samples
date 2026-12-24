@@ -1,0 +1,68 @@
+// Run from a built sample frontend. Exercise the app layout without a key or hosted chat.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { basename, dirname } from "node:path";
+import { chromium } from "playwright-core";
+
+const sample = basename(dirname(process.cwd()));
+const browser = await chromium.launch(
+  process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: "chrome" }
+);
+
+try {
+  const page = await browser.newPage();
+  page.setDefaultTimeout(5000);
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.route("**/*", (route) => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname.endsWith("/chatkit.js")) {
+      return route.fulfill({
+        contentType: "text/javascript",
+        body: 'customElements.define("openai-chatkit", class extends HTMLElement { setOptions() {} })',
+      });
+    }
+    if (pathname === "/support/customer") {
+      return route.fulfill({ json: { customer: { name: "Jordan Miles" } } });
+    }
+    if (pathname === "/map") {
+      const map = JSON.parse(readFileSync("../backend/app/data/metro_map.json", "utf8"));
+      return route.fulfill({ json: { map } });
+    }
+    if (pathname === "/") return route.fulfill({ path: "dist/index.html" });
+    if (pathname.startsWith("/assets/")) return route.fulfill({ path: `dist${pathname}` });
+    return route.fulfill({ status: 404 });
+  });
+
+  await page.goto("http://localhost/");
+  if (sample === "customer-support") await page.getByText("Jordan Miles").waitFor();
+  const panels = ["openai-chatkit"];
+  if (sample === "metro-map") panels.push(".react-flow");
+  if (sample === "news-guide") panels.push("main");
+
+  for (const [width, height] of [[1440, 930], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    for (const selector of panels) {
+      const panel = page.locator(selector);
+      await panel.waitFor({ state: "attached" });
+      const box = await panel.boundingBox();
+      assert.ok(
+        box && box.width >= 160 && box.height >= 240,
+        `${sample} ${selector} collapsed at ${width}px (${box?.width} × ${box?.height})`
+      );
+    }
+    if (sample === "metro-map") {
+      await page.waitForFunction(() => {
+        const map = document.querySelector(".react-flow").getBoundingClientRect();
+        const stations = [...document.querySelectorAll(".StationNode")];
+        return stations.length > 0 && stations.every((station) => {
+          const { left, top, right, bottom } = station.getBoundingClientRect();
+          return left >= map.left && top >= map.top && right <= map.right && bottom <= map.bottom;
+        });
+      });
+    }
+  }
+  assert.deepEqual(errors, []);
+} finally {
+  await browser.close();
+}

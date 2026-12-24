@@ -47,9 +47,9 @@ function AppShell() {
             onChatKitReady={(chatkit) => (chatkitRef.current = chatkit)}
           />
         </div>
-        <div className="flex max-md:h-[max(24rem,85dvh)] md:flex-1 min-h-0 bg-white dark:bg-[#1c1c1c]">
+        <main className="flex max-md:h-[max(24rem,85dvh)] md:flex-1 min-h-0 bg-white dark:bg-[#1c1c1c]">
           <Outlet />
-        </div>
+        </main>
       </div>
     </div>
   );
