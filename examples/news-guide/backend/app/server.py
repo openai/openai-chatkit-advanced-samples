@@ -4,20 +4,16 @@ NewsAssistantServer implements the ChatKitServer interface for the News Guide de
 
 from __future__ import annotations
 
-import asyncio
-import logging
 from datetime import datetime
 from pathlib import Path
 from typing import Any, AsyncIterator
 
-from agents import Agent, ModelBehaviorError, Runner
-from chatkit.agents import stream_agent_response
+from agents import Agent
 from chatkit.server import ChatKitServer
 from chatkit.types import (
     Action,
     AssistantMessageContent,
     AssistantMessageItem,
-    Attachment,
     ThreadItemDoneEvent,
     ThreadItemReplacedEvent,
     ThreadMetadata,
@@ -25,8 +21,8 @@ from chatkit.types import (
     UserMessageItem,
     WidgetItem,
 )
-from openai import APIError
-from openai.types.responses import ResponseInputContentParam
+from chatkit_sample.store import MemoryStore
+from chatkit_sample.stream import agent_stream
 
 from .agents.event_finder_agent import EventFinderContext, event_finder_agent
 from .agents.news_agent import NewsAgentContext, news_agent
@@ -34,12 +30,9 @@ from .agents.puzzle_agent import PuzzleAgentContext, puzzle_agent
 from .agents.title_agent import title_agent
 from .data.article_store import ArticleStore
 from .data.event_store import EventStore
-from .memory_store import MemoryStore
 from .request_context import RequestContext
 from .thread_item_converter import NewsGuideThreadItemConverter
 from .widgets.event_list_widget import build_event_list_widget
-
-logger = logging.getLogger(__name__)
 
 
 class NewsAssistantServer(ChatKitServer[RequestContext]):
@@ -53,7 +46,6 @@ class NewsAssistantServer(ChatKitServer[RequestContext]):
         self.article_store = ArticleStore(data_dir)
         self.event_store = EventStore(data_dir)
         self.thread_item_converter = NewsGuideThreadItemConverter()
-        self.title_agent = title_agent
 
     # -- Required overrides ----------------------------------------------------
     async def respond(
@@ -62,9 +54,6 @@ class NewsAssistantServer(ChatKitServer[RequestContext]):
         input_user_message: UserMessageItem | None,
         context: RequestContext,
     ) -> AsyncIterator[ThreadStreamEvent]:
-        updating_thread_title = asyncio.create_task(
-            self._maybe_update_thread_title(thread, input_user_message)
-        )
         items_page = await self.store.load_thread_items(
             thread.id,
             after=None,
@@ -77,12 +66,11 @@ class NewsAssistantServer(ChatKitServer[RequestContext]):
 
         agent, agent_context = self._select_agent(thread, input_user_message, context)
 
-        result = Runner.run_streamed(agent, input_items, context=agent_context)
-
-        async for event in stream_agent_response(agent_context, result):
-            yield event
-        await updating_thread_title
-        return
+        async with agent_stream(
+            agent, input_items, agent_context, title_agent=title_agent, message=input_user_message
+        ) as events:
+            async for event in events:
+                yield event
 
     async def action(
         self,
@@ -104,32 +92,7 @@ class NewsAssistantServer(ChatKitServer[RequestContext]):
 
         return
 
-    async def to_message_content(self, _input: Attachment) -> ResponseInputContentParam:
-        raise RuntimeError("File attachments are not supported in this demo.")
-
     # -- Helpers ----------------------------------------------------
-    async def _maybe_update_thread_title(
-        self, thread: ThreadMetadata, user_message: UserMessageItem | None
-    ) -> None:
-        if user_message is None or thread.title is not None:
-            return
-
-        try:
-            run = await Runner.run(
-                self.title_agent,
-                input=await self.thread_item_converter.to_agent_input(user_message),
-            )
-        except (APIError, ModelBehaviorError):
-            logger.warning("Could not generate a conversation title")
-            return
-
-        # Bound titles even in languages without spaces and keep any concurrent rename.
-        title = " ".join((run.final_output or "").split()[:5]).strip(" .!?。！？")
-        title = (title[:1].upper() + title[1:])[:80].rstrip()
-        if thread.title is not None or not any(char.isalnum() for char in title):
-            return
-        thread.title = title
-
     async def _handle_open_article_action(
         self,
         thread: ThreadMetadata,
@@ -216,8 +179,3 @@ class NewsAssistantServer(ChatKitServer[RequestContext]):
         if tool_choice and isinstance(tool_choice.id, str):
             return tool_choice.id
         return None
-
-
-def create_chatkit_server() -> NewsAssistantServer | None:
-    """Return a configured ChatKit server instance if dependencies are available."""
-    return NewsAssistantServer()

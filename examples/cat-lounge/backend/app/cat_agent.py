@@ -21,7 +21,6 @@ from .cat_store import CatStore
 from .widgets.name_suggestions_widget import CatNameSuggestion, build_name_suggestions_widget
 from .widgets.profile_card_widget import build_profile_card_widget, profile_widget_copy_text
 
-logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 INSTRUCTIONS: str = """
@@ -156,7 +155,6 @@ async def save_cat_name(context: CatAgentContext, name: str) -> tuple[CatState, 
 async def get_cat_status(
     ctx: RunContextWrapper[CatAgentContext],
 ) -> dict[str, Any]:
-    logger.info("[TOOL CALL] get_cat_status")
     state = await _get_state(ctx)
     # Must return payload so that the assistant can use it to generate a natural language response.
     return state.to_payload(ctx.context.thread.id)
@@ -172,7 +170,6 @@ async def feed_cat(
     ctx: RunContextWrapper[CatAgentContext],
     meal: str | None = None,
 ):
-    logger.info("[TOOL CALL] feed_cat")
     state = await _update_state(ctx, lambda s: s.feed())
     flash = f"Fed {state.name} {meal}" if meal else f"{state.name} enjoyed a snack"
     await _add_hidden_context(ctx.context, f"<FED_CAT>{flash}</FED_CAT>")
@@ -190,7 +187,6 @@ async def play_with_cat(
     ctx: RunContextWrapper[CatAgentContext],
     activity: str | None = None,
 ):
-    logger.info("[TOOL CALL] play_with_cat")
     state = await _update_state(ctx, lambda s: s.play())
     flash = activity or "Playtime"
     await _add_hidden_context(ctx.context, f"<PLAYED_WITH_CAT>{flash}</PLAYED_WITH_CAT>")
@@ -208,7 +204,6 @@ async def clean_cat(
     ctx: RunContextWrapper[CatAgentContext],
     method: str | None = None,
 ):
-    logger.info("[TOOL CALL] clean_cat")
     state = await _update_state(ctx, lambda s: s.clean())
     flash = method or "Bath time"
     await _add_hidden_context(ctx.context, f"<CLEANED_CAT>{flash}</CLEANED_CAT>")
@@ -226,7 +221,6 @@ async def set_cat_name(
     ctx: RunContextWrapper[CatAgentContext],
     name: str,
 ):
-    logger.info('[TOOL CALL] set_cat_name("%s")', name)
 
     state, chosen = await save_cat_name(ctx.context, name.title())
     if chosen:
@@ -294,7 +288,6 @@ async def speak_as_cat(
     ctx: RunContextWrapper[CatAgentContext],
     line: str,
 ):
-    logger.info("[TOOL CALL] speak_as_cat(%s)", line)
     message = line.strip()
     if not message:
         raise ValueError("A line is required for the cat to speak.")
@@ -320,41 +313,36 @@ async def suggest_cat_names(
     ctx: RunContextWrapper[CatAgentContext],
     suggestions: list[CatNameSuggestion],
 ):
-    logger.info("[TOOL CALL] suggest_cat_names")
-    try:
-        normalized: list[CatNameSuggestion] = []
-        for entry in suggestions:
-            try:
-                normalized.append(
-                    entry
-                    if isinstance(entry, CatNameSuggestion)
-                    else CatNameSuggestion.model_validate(entry)
-                )
-            except ValidationError as exc:
-                logger.warning("Invalid name suggestion payload: %s", exc)
-        if not normalized:
-            raise ValueError("Provide at least one valid name suggestion before calling the tool.")
-
-        await ctx.context.stream(
-            ThreadItemDoneEvent(
-                item=AssistantMessageItem(
-                    thread_id=ctx.context.thread.id,
-                    id=ctx.context.generate_id("message"),
-                    created_at=datetime.now(),
-                    content=[
-                        AssistantMessageContent(text="Here are some name suggestions for your cat.")
-                    ],
-                ),
+    normalized: list[CatNameSuggestion] = []
+    for entry in suggestions:
+        try:
+            normalized.append(
+                entry
+                if isinstance(entry, CatNameSuggestion)
+                else CatNameSuggestion.model_validate(entry)
             )
-        )
+        except ValidationError:
+            logger.warning("Invalid name suggestion payload")
+    if not normalized:
+        raise ValueError("Provide at least one valid name suggestion before calling the tool.")
 
-        widget = build_name_suggestions_widget(normalized)
-        await ctx.context.stream_widget(
-            widget, copy_text=", ".join(suggestion.name for suggestion in normalized)
+    await ctx.context.stream(
+        ThreadItemDoneEvent(
+            item=AssistantMessageItem(
+                thread_id=ctx.context.thread.id,
+                id=ctx.context.generate_id("message"),
+                created_at=datetime.now(),
+                content=[
+                    AssistantMessageContent(text="Here are some name suggestions for your cat.")
+                ],
+            ),
         )
-    except Exception as exc:
-        logger.error("Error suggesting cat names: %s", exc)
-        raise
+    )
+
+    widget = build_name_suggestions_widget(normalized)
+    await ctx.context.stream_widget(
+        widget, copy_text=", ".join(suggestion.name for suggestion in normalized)
+    )
 
 
 cat_agent = Agent[CatAgentContext](

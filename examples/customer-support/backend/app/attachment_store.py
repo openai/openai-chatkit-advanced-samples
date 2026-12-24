@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import asyncio
 import base64
+from io import BytesIO
+from secrets import token_urlsafe
 from typing import Any
 
 from chatkit.store import AttachmentStore, NotFoundError
@@ -10,18 +13,28 @@ from chatkit.types import (
     AttachmentUploadDescriptor,
     ImageAttachment,
 )
+from chatkit_sample.store import MemoryStore
 from fastapi import HTTPException, status
+from PIL import Image
 from pydantic import AnyUrl
 from starlette.requests import Request
 
-from .memory_store import MemoryStore
-
 MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024
-IMAGE_SIGNATURES = {
-    "image/png": b"\x89PNG\r\n\x1a\n",
-    "image/jpeg": b"\xff\xd8\xff",
-    "image/webp": b"RIFF",
-}
+IMAGE_FORMATS = {"image/png": "PNG", "image/jpeg": "JPEG", "image/webp": "WEBP"}
+
+
+def _check_image(data: bytes, mime: str) -> None:
+    formats = [IMAGE_FORMATS[mime]]
+    try:
+        with Image.open(BytesIO(data), formats=formats) as image:
+            if image.width * image.height > 16_000_000 or getattr(image, "is_animated", False):
+                raise HTTPException(415, "Choose a still image up to 16 megapixels.")
+            image.verify()
+        # verify() only checks structure for some formats. Also decode the pixels.
+        with Image.open(BytesIO(data), formats=formats) as image:
+            image.load()
+    except (OSError, SyntaxError, ValueError, Image.DecompressionBombError) as exc:
+        raise HTTPException(415, "Invalid image or incorrect image format.") from exc
 
 
 class LocalAttachmentStore(AttachmentStore[dict[str, Any]]):
@@ -34,13 +47,19 @@ class LocalAttachmentStore(AttachmentStore[dict[str, Any]]):
     ) -> None:
         self.store = store
         self.max_bytes = max_bytes
-        self._files: dict[str, bytes] = {}
+
+    def generate_attachment_id(self, mime_type: str, context: dict[str, Any]) -> str:
+        return f"atc_{token_urlsafe(16)}"
 
     async def create_attachment(
         self,
         input: AttachmentCreateParams,
         context: dict[str, Any],
     ) -> Attachment:
+        if len(self.store.attachments) >= 20:
+            raise HTTPException(413, "Delete an attachment or conversation before adding more.")
+        if not input.name.strip() or len(input.name) > 255:
+            raise HTTPException(400, "Invalid filename.")
         self._validate_size(input.size)
         self._validate_mime_type(input.mime_type)
         request = self._require_request(context)
@@ -59,7 +78,7 @@ class LocalAttachmentStore(AttachmentStore[dict[str, Any]]):
         return attachment
 
     async def delete_attachment(self, attachment_id: str, context: dict[str, Any]) -> None:
-        self._files.pop(attachment_id, None)
+        self.store.files.pop(attachment_id, None)
 
     async def write_file(
         self,
@@ -72,12 +91,11 @@ class LocalAttachmentStore(AttachmentStore[dict[str, Any]]):
         if attachment.upload_descriptor is None:
             raise HTTPException(409, "This attachment has already been uploaded.")
         mime = attachment.mime_type
-        if not data.startswith(IMAGE_SIGNATURES[mime]) or (
-            mime == "image/webp" and data[8:12] != b"WEBP"
-        ):
-            raise HTTPException(415, "Image header does not match the selected format.")
+        if sum(map(len, self.store.files.values())) + len(data) > 10 * 1024 * 1024:
+            raise HTTPException(413, "Attachments are limited to 10 MB per session.")
+        await asyncio.to_thread(_check_image, data, mime)
 
-        self._files[attachment_id] = data
+        self.store.files[attachment_id] = data
         encoded = base64.b64encode(data).decode("ascii")
         attachment = attachment.model_copy(
             update={
@@ -92,18 +110,18 @@ class LocalAttachmentStore(AttachmentStore[dict[str, Any]]):
         self, attachment_id: str, context: dict[str, Any]
     ) -> tuple[Attachment, bytes]:
         attachment = await self._load_attachment_or_404(attachment_id, context)
-        if attachment_id not in self._files:
+        if attachment_id not in self.store.files:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Attachment has not been uploaded yet.",
             )
-        return attachment, self._files[attachment_id]
+        return attachment, self.store.files[attachment_id]
 
     def _build_url(self, request: Request, route_name: str, attachment_id: str):
         return str(request.url_for(route_name, attachment_id=attachment_id))
 
     def _validate_mime_type(self, mime_type: str) -> None:
-        if mime_type not in IMAGE_SIGNATURES:
+        if mime_type not in IMAGE_FORMATS:
             raise HTTPException(415, "Choose a PNG, JPEG or WebP image.")
 
     def _validate_size(self, size: int) -> None:

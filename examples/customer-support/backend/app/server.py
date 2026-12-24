@@ -2,16 +2,12 @@
 
 from __future__ import annotations
 
-import asyncio
-import io
 import json
-import logging
 import random
 from datetime import datetime
 from typing import Any, AsyncIterator, Callable
 
-from agents import ModelBehaviorError, Runner
-from chatkit.agents import AgentContext, stream_agent_response
+from chatkit.agents import AgentContext
 from chatkit.server import ChatKitServer
 from chatkit.types import (
     Action,
@@ -27,8 +23,10 @@ from chatkit.types import (
     UserMessageItem,
     WidgetItem,
 )
+from chatkit_sample.store import MemoryStore
+from chatkit_sample.stream import agent_stream
 from fastapi import HTTPException
-from openai import APIError, AsyncOpenAI
+from openai import AsyncOpenAI, OpenAIError
 from openai.types.responses import (
     EasyInputMessageParam,
     ResponseInputTextParam,
@@ -54,14 +52,11 @@ from .meal_preferences import (
     build_meal_preference_widget,
     meal_preference_label,
 )
-from .memory_store import MemoryStore
-from .support_agent import build_support_agent, state_manager, support_agent
+from .support_agent import build_support_agent
 from .thread_item_converter import CustomerSupportThreadItemConverter
 from .title_agent import title_agent
 
-logger = logging.getLogger(__name__)
-
-client = AsyncOpenAI()
+MAX_AUDIO_BYTES = 5 * 1024 * 1024
 
 ActionHandler = Callable[
     [ThreadMetadata, Action[str, Any], WidgetItem, dict[str, Any]],
@@ -105,14 +100,9 @@ class CustomerSupportServer(ChatKitServer[dict[str, Any]]):
         super().__init__(store, attachment_store=attachment_store)
         self.store = store
         self._local_attachment_store = attachment_store
-        self.agent_state = agent_state or state_manager
-        if agent is not None:
-            self.agent = agent
-        elif self.agent_state is state_manager:
-            self.agent = support_agent
-        else:
-            self.agent = build_support_agent(self.agent_state)
-        self.title_agent = title_agent
+        self.agent_state = agent_state or AirlineStateManager()
+        self.store.on_delete = self.agent_state.delete
+        self.agent = agent if agent is not None else build_support_agent(self.agent_state)
         self.thread_item_converter = CustomerSupportThreadItemConverter(
             attachment_store=attachment_store
         )
@@ -290,14 +280,6 @@ class CustomerSupportServer(ChatKitServer[dict[str, Any]]):
         input_user_message: UserMessageItem | None,
         context: dict[str, Any],
     ) -> AsyncIterator[ThreadStreamEvent]:
-        title_task: asyncio.Task[None] | None = None
-        if input_user_message is not None and thread.title is None:
-            # Start title generation alongside the first assistant reply so it
-            # does not delay streaming.
-            title_task = asyncio.create_task(
-                self._maybe_update_thread_title(thread, input_user_message)
-            )
-
         items_page = await self.store.load_thread_items(
             thread.id,
             None,
@@ -316,39 +298,15 @@ class CustomerSupportServer(ChatKitServer[dict[str, Any]]):
             request_context=context,
         )
 
-        result = Runner.run_streamed(
+        async with agent_stream(
             self.agent,
             input_items,
-            context=agent_context,
-        )
-
-        async for event in stream_agent_response(agent_context, result):
-            yield event
-
-        if title_task:
-            await title_task
-
-    async def _maybe_update_thread_title(
-        self, thread: ThreadMetadata, user_message: UserMessageItem | None
-    ) -> None:
-        if user_message is None or thread.title is not None:
-            return
-
-        try:
-            run = await Runner.run(
-                self.title_agent,
-                input=await self.thread_item_converter.to_agent_input(user_message),
-            )
-        except (APIError, ModelBehaviorError):
-            logger.warning("Could not generate a conversation title")
-            return
-
-        # Bound titles even in languages without spaces and keep any concurrent rename.
-        title = " ".join((run.final_output or "").split()[:5]).strip(" .!?。！？")
-        title = (title[:1].upper() + title[1:])[:80].rstrip()
-        if thread.title is not None or not any(char.isalnum() for char in title):
-            return
-        thread.title = title
+            agent_context,
+            title_agent=title_agent,
+            message=input_user_message,
+        ) as events:
+            async for event in events:
+                yield event
 
     # ------------------------------------------------------------- Dictation
 
@@ -365,11 +323,16 @@ class CustomerSupportServer(ChatKitServer[dict[str, Any]]):
         if not audio_input.data:
             raise HTTPException(status_code=400, detail="Empty audio upload")
 
-        audio_file = io.BytesIO(audio_input.data)
-        audio_file.name = f"audio.{ext}"
-        transcription = await client.audio.transcriptions.create(
-            model="gpt-transcribe", file=audio_file
-        )
+        if len(audio_input.data) > MAX_AUDIO_BYTES:
+            raise HTTPException(status_code=413, detail="Audio uploads are limited to 5 MiB")
+
+        try:
+            async with AsyncOpenAI(timeout=30, max_retries=0) as client:
+                transcription = await client.audio.transcriptions.create(
+                    model="gpt-transcribe", file=(f"audio.{ext}", audio_input.data)
+                )
+        except OpenAIError as exc:
+            raise HTTPException(502, "Could not transcribe the recording") from exc
         return TranscriptionResult(text=transcription.text)
 
     # ----------------------------------------------------------------- Helpers
@@ -391,14 +354,6 @@ class CustomerSupportServer(ChatKitServer[dict[str, Any]]):
             name="customer_profile/update",
             data={"threadId": thread_id, "profile": self.agent_state.to_dict(thread_id)},
         )
-
-
-def create_chatkit_server() -> CustomerSupportServer:
-    """Return a configured ChatKit server instance."""
-    return CustomerSupportServer(
-        agent_state=state_manager,
-        agent=support_agent,
-    )
 
 
 def _generate_flight_number(leg: str) -> str:

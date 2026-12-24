@@ -309,6 +309,7 @@ name = "chatkit-backend"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "chatkit-sample" },
     { name = "fastapi" },
     { name = "jinja2" },
     { name = "openai" },
@@ -326,6 +327,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "chatkit-sample", editable = "../../../shared" },
     { name = "fastapi", specifier = ">=0.168.4" },
     { name = "jinja2", specifier = ">=3.1.6" },
     { name = "openai", specifier = ">=3.76.1" },
@@ -339,6 +341,29 @@ requires-dist = [
 dev = [
     { name = "ruff", specifier = ">=0.17.8" },
     { name = "ty", specifier = ">=1.5.0" },
+]
+
+[[package]]
+name = "chatkit-sample"
+version = "0.1.0"
+source = { editable = "../../../shared" }
+dependencies = [
+    { name = "anyio" },
+    { name = "fastapi" },
+    { name = "openai" },
+    { name = "openai-agents" },
+    { name = "openai-chatkit" },
+    { name = "pydantic" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "anyio" },
+    { name = "fastapi" },
+    { name = "openai" },
+    { name = "openai-agents" },
+    { name = "openai-chatkit" },
+    { name = "pydantic" },
 ]
 
 [[package]]

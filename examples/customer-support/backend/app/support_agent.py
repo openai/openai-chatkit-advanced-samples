@@ -200,7 +200,3 @@ def build_support_agent(
             ]
         ),
     )
-
-
-state_manager = AirlineStateManager()
-support_agent = build_support_agent(state_manager)

@@ -35,9 +35,9 @@ jobs:
           enable-cache: false
       - run: uv sync --locked --python "${{ matrix.python }}"
       - run: .venv/bin/python -m compileall -q app
-      - run: .venv/bin/ruff check app tests ../../../tests
-      - run: .venv/bin/ruff format --check app tests ../../../tests
-      - run: .venv/bin/ty check app
+      - run: .venv/bin/ruff check app tests ../../../tests ../../../shared/chatkit_sample
+      - run: .venv/bin/ruff format --check app tests ../../../tests ../../../shared/chatkit_sample
+      - run: .venv/bin/ty check app ../../../shared/chatkit_sample
       - run: .venv/bin/python -m unittest discover -s ../../../tests -v
       - run: .venv/bin/python -m unittest discover -s tests -v
 
@@ -76,8 +76,14 @@ jobs:
       - run: npm run typecheck
       - run: npm run test --if-present
       - run: npm run build
-      - run: npm run typecheck -- --ignoreConfig --types node ../../../tests/layout.ts
+      - run: npm run typecheck -- --ignoreConfig --types node ../../../tests/layout.ts ../../../tests/browser.ts
       - run: node --experimental-strip-types ../../../tests/layout.ts
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+          enable-cache: false
+      - run: uv sync --project ../backend --locked --no-dev --python 3.11
+      - run: node --experimental-strip-types ../../../tests/browser.ts
       - run: npm audit --audit-level=high
 
   dependency-review:

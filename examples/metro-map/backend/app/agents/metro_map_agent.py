@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import logging
 from datetime import datetime
 from typing import Annotated
 
@@ -20,9 +19,6 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from ..data.metro_map_store import Line, MetroMap, MetroMapStore, Station
 from ..widgets.line_select_widget import build_line_select_widget
-
-logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger(__name__)
 
 INSTRUCTIONS = """
     You are a concise metro planner helping city planners update the Orbital Transit map.
@@ -123,7 +119,6 @@ async def show_line_selector(ctx: RunContextWrapper[MetroAgentContext], message:
     description_override=("Load the latest metro map with lines and stations. No parameters.")
 )
 async def get_map(ctx: RunContextWrapper[MetroAgentContext]) -> MapResult:
-    logger.info("[TOOL CALL] get_map")
     metro_map = ctx.context.metro.get_map()
     await ctx.context.stream(ProgressUpdateEvent(text="Retrieving the latest metro map..."))
     return MapResult(map=metro_map)
@@ -133,7 +128,6 @@ async def get_map(ctx: RunContextWrapper[MetroAgentContext]) -> MapResult:
     description_override=("List all metro lines with their colors and endpoints. No parameters.")
 )
 async def list_lines(ctx: RunContextWrapper[MetroAgentContext]) -> LineListResult:
-    logger.info("[TOOL CALL] list_lines")
     return LineListResult(lines=ctx.context.metro.list_lines())
 
 
@@ -141,7 +135,6 @@ async def list_lines(ctx: RunContextWrapper[MetroAgentContext]) -> LineListResul
     description_override=("List all stations and which lines serve them. No parameters.")
 )
 async def list_stations(ctx: RunContextWrapper[MetroAgentContext]) -> StationListResult:
-    logger.info("[TOOL CALL] list_stations")
     return StationListResult(stations=ctx.context.metro.list_stations())
 
 
@@ -157,7 +150,6 @@ async def plan_route(
     route: list[str],
     message: str,
 ):
-    logger.info("[TOOL CALL] plan_route %s", route)
     annotations = []
     try:
         stations = ctx.context.metro.resolve_route(route)
@@ -208,7 +200,6 @@ async def get_station(
     ctx: RunContextWrapper[MetroAgentContext],
     station_id: str,
 ) -> StationDetailResult:
-    logger.info("[TOOL CALL] get_station %s", station_id)
     station = ctx.context.metro.find_station(station_id)
     if not station:
         raise ValueError(f"Station '{station_id}' was not found.")
@@ -234,7 +225,6 @@ async def add_station(
     line_id: str,
     append: bool = True,
 ) -> MapResult:
-    logger.info("[TOOL CALL] add_station: %s to %s", station_name, line_id)
     await ctx.context.stream(ProgressUpdateEvent(text="Adding station..."))
     try:
         updated_map, new_station = ctx.context.metro.add_station(station_name, line_id, append)
@@ -249,8 +239,7 @@ async def add_station(
             )
         )
         return MapResult(map=updated_map)
-    except Exception as e:
-        logger.error("[ERROR] add_station: %s", e)
+    except ValueError:
         await ctx.context.stream(
             ThreadItemDoneEvent(
                 item=AssistantMessageItem(
@@ -276,7 +265,6 @@ async def add_station(
 async def get_selected_stations(
     ctx: RunContextWrapper[MetroAgentContext],
 ) -> SelectedStationsResult:
-    logger.info("[TOOL CALL] get_selected_stations")
     # This progress update will persist while waiting for the client tool output to be send back to the server.
     await ctx.context.stream(ProgressUpdateEvent(text="Fetching selected stations from the map..."))
     ctx.context.client_tool_call = ClientToolCall(

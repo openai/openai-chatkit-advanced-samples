@@ -17,7 +17,9 @@ Each sample pairs a React and Vite frontend with a FastAPI server. The server us
 
 From a sample directory, `npm ci && npm start` runs the same launcher. It installs the frontend and backend from their lockfiles. The apps include a local ChatKit domain key and use Vite to proxy requests to the backend. Stop both servers with Ctrl+C. Restarting the backend resets the in-memory data.
 
-These demos use fictional data and unauthenticated endpoints. Read [Running the samples safely](SECURITY.md#running-the-samples-safely) before exposing a sample to other users.
+Keep the [shared Python helpers](shared/chatkit_sample) alongside the examples when copying a sample. The backend installs them automatically. Each demo uses a separate browser cookie and in-memory store. Tabs on the same host share that demo’s session. Sessions expire after an hour of inactivity. Use a separate browser profile to start independently.
+
+These demos use fictional data and unauthenticated endpoints on loopback. Read [Running the samples safely](SECURITY.md#running-the-samples-safely) before exposing a sample to other users.
 
 ## Feature index
 
@@ -60,9 +62,9 @@ Run the following commands from a sample’s `backend` directory. The tests use 
 
 ```sh
 uv sync --locked
-uv run --locked ruff check app tests ../../../tests
-uv run --locked ruff format --check app tests ../../../tests
-uv run --locked ty check app
+uv run --locked ruff check app tests ../../../tests ../../../shared/chatkit_sample
+uv run --locked ruff format --check app tests ../../../tests ../../../shared/chatkit_sample
+uv run --locked ty check app ../../../shared/chatkit_sample
 uv run --locked python -m unittest discover -s ../../../tests -v
 uv run --locked python -m unittest discover -s tests -v
 ```
@@ -77,6 +79,13 @@ npm run test --if-present
 npm run build
 ```
 
-For the [browser layout check](tests/layout.ts), install the test dependency with `npm ci` at the repository root. From the built `frontend` directory, run `node --experimental-strip-types ../../../tests/layout.ts`. The test uses Chrome, local fixtures and a stand-in ChatKit element. Set `CHROME_PATH` to use a different Chromium executable.
+Install the browser test dependency with `npm ci` at the repository root. After installing the backend and building the frontend, run both checks from `frontend`. They use Chrome by default. Set `CHROME_PATH` to use a different Chromium executable.
+
+```sh
+node --experimental-strip-types ../../../tests/layout.ts
+node --experimental-strip-types ../../../tests/browser.ts
+```
+
+The [layout check](tests/layout.ts) uses local fixtures. The [browser integration check](tests/browser.ts) runs two browser contexts against Vite and the sample’s real FastAPI server. Both use a stand-in for the hosted ChatKit element. The integration check substitutes a local reply for model inference and needs no API key.
 
 [GitHub Actions](.github/workflows/ci.yml) runs these checks on pull requests and pushes to `main`. It tests Python 3.11 and 3.15, uses Node.js 24, and audits the npm dependencies.
