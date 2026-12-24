@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { SUPPORT_CUSTOMER_URL } from "../lib/config";
 
@@ -66,44 +66,60 @@ async function loadProfile(threadId: string | null, signal: AbortSignal) {
 }
 
 export function useCustomerContext(threadId: string | null) {
+  // Returning to a thread starts a new visit. Old callbacks must stay inactive.
+  const visit = useMemo(() => ({ threadId }), [threadId]);
+  const activeVisit = useRef<typeof visit | null>(null);
+  const currentRequest = useRef<AbortController | null>(null);
   const [result, setResult] = useState<{
-    threadId: string | null;
+    visit: typeof visit;
     profile: CustomerProfile | null;
     error: string | null;
   } | null>(null);
-  const currentRequest = useRef<AbortController | null>(null);
 
   const fetchProfile = useCallback(() => {
+    if (activeVisit.current !== visit) return Promise.resolve();
     currentRequest.current?.abort();
     const controller = new AbortController();
     currentRequest.current = controller;
-    return loadProfile(threadId, controller.signal)
+    return loadProfile(visit.threadId, controller.signal)
       .then((profile) => {
-        if (!controller.signal.aborted) setResult({ threadId, profile, error: null });
+        if (!controller.signal.aborted) setResult({ visit, profile, error: null });
       })
       .catch((err: unknown) => {
         if (controller.signal.aborted) return;
         const error = err instanceof Error ? err.message : String(err);
-        setResult({ threadId, profile: null, error });
+        setResult({ visit, profile: null, error });
       });
-  }, [threadId]);
+  }, [visit]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    activeVisit.current = visit;
     void fetchProfile();
-    return () => currentRequest.current?.abort();
-  }, [fetchProfile]);
+    return () => {
+      activeVisit.current = null;
+      currentRequest.current?.abort();
+    };
+  }, [visit, fetchProfile]);
 
-  const applyProfileUpdate = useCallback((profile: CustomerProfile) => {
+  const refresh = useCallback(() => {
+    if (activeVisit.current === visit) {
+      setResult((previous) => (previous?.error ? null : previous));
+    }
+    return fetchProfile();
+  }, [visit, fetchProfile]);
+
+  const setProfile = useCallback((profile: CustomerProfile, sourceThread: string) => {
+    if (activeVisit.current !== visit || sourceThread !== visit.threadId) return;
     currentRequest.current?.abort();
-    setResult({ threadId, profile, error: null });
-  }, [threadId]);
+    setResult({ visit, profile, error: null });
+  }, [visit]);
 
-  const current = result?.threadId === threadId ? result : null;
+  const current = result?.visit === visit ? result : null;
   return {
     profile: current?.profile ?? null,
     loading: !current,
     error: current?.error ?? null,
-    refresh: fetchProfile,
-    setProfile: applyProfileUpdate,
+    refresh,
+    setProfile,
   };
 }

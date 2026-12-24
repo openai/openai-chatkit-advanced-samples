@@ -77,7 +77,7 @@ def build_support_agent(
         await ctx.context.stream(
             ClientEffectEvent(
                 name="customer_profile/update",
-                data={"profile": profile.to_dict()},
+                data={"threadId": _thread_id(ctx), "profile": profile.to_dict()},
             )
         )
 

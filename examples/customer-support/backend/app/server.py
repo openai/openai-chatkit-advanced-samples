@@ -608,7 +608,7 @@ class CustomerSupportServer(ChatKitServer[dict[str, Any]]):
     def _profile_effect(self, thread_id: str) -> ClientEffectEvent:
         return ClientEffectEvent(
             name="customer_profile/update",
-            data={"profile": self.agent_state.to_dict(thread_id)},
+            data={"threadId": thread_id, "profile": self.agent_state.to_dict(thread_id)},
         )
 
 
