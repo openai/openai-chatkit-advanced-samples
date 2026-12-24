@@ -42,7 +42,7 @@ To try a recommendation, edit the agent's `model=` argument or its `MODEL` const
 
 ## Local checks
 
-Run `npm ci && npm run lint && npm run typecheck && npm run build` in an example's `frontend` directory. In its `backend` directory, run the following checks. The tests use in-process requests and a placeholder key.
+Run `npm ci && npm run lint && npm run typecheck && npm run test --if-present && npm run build` in an example's `frontend` directory. In its `backend` directory, run the following checks. The tests use in-process requests and a placeholder key.
 
 ```sh
 uv sync --locked --extra dev
@@ -50,6 +50,9 @@ uv run --locked --extra dev ruff check app
 uv run --locked --extra dev ruff format --check app
 uv run --locked --extra dev mypy app --ignore-missing-imports
 uv run --locked --extra dev python -m unittest discover -s ../../../tests -v
+if [ -d tests ]; then
+  uv run --locked --extra dev python -m unittest discover -s tests -v
+fi
 ```
 
 ## Feature index

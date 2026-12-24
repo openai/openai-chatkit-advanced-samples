@@ -39,6 +39,11 @@ jobs:
       - run: .venv/bin/ruff format --check app
       - run: .venv/bin/mypy app --ignore-missing-imports
       - run: .venv/bin/python -m unittest discover -s ../../../tests -v
+      - name: Run sample regression tests
+        run: |
+          if [ -d tests ]; then
+            .venv/bin/python -m unittest discover -s tests -v
+          fi
 
   node:
     name: Node (${{ matrix.sample }})
@@ -74,6 +79,7 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run lint
       - run: npm run typecheck
+      - run: npm run test --if-present
       - run: npm run build
       - run: npm audit --audit-level=high
 
