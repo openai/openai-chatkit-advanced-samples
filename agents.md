@@ -30,7 +30,7 @@ In a second terminal, start the frontend from the repository root.
 
 ```sh
 cd examples/cat-lounge/frontend
-npm ci
+npm ci --ignore-scripts
 npm run dev
 ```
 

@@ -1,6 +1,6 @@
 # Cat Lounge frontend
 
-Use the [Cat Lounge quickstart](../README.md#quickstart) to run both servers. If the API is already running on port 8000, run `npm ci` and `npm run dev` in this directory, then open [localhost:5170](http://localhost:5170).
+Use the [Cat Lounge quickstart](../README.md#quickstart) to run both servers. If the API is already running on port 8000, run `npm ci --ignore-scripts` and `npm run dev` in this directory, then open [localhost:5170](http://localhost:5170).
 
 - [App.tsx](src/App.tsx) connects the dashboard buttons to the chat.
 - [ChatKitPanel.tsx](src/components/ChatKitPanel.tsx) handles commands and widget actions.
