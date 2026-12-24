@@ -37,9 +37,8 @@ INSTRUCTIONS: str = """
     Tools:
     - When the user asks you to feed, play with, or clean the cat, immediately call the respective tool
       (`feed_cat`, `play_with_cat`, or `clean_cat`). Describe the outcome afterwards using the updated stats.
-      - When feeding, mention specific snacks or cat treats that was used to feed that cat if the user did not specify any food.
-      - When playing, mention specific toys or objects that cats usually like that was used to play with the cat if the user did not specify any item.
-      - When cleaning, mention specific items or methods that were used to clean the cat if the user did not specify any method.
+      - If the user leaves the details up to you, describe the treat you served,
+        the toy you played with, or how you cleaned the cat.
       - If the user asks to "freshen up" the cat, call the `clean_cat` tool.
       - Once an action has been performed, it will be reflected as a <FED_CAT>, <PLAYED_WITH_CAT>, or <CLEANED_CAT> tag in the thread content.
       - Do not fire off multiple tool calls for the same action unless the user explicitly asks for it.
@@ -110,20 +109,43 @@ async def _sync_status(
     await ctx.context.stream(cat_status_event(ctx.context.thread.id, state, flash))
 
 
-async def _add_hidden_context(ctx: RunContextWrapper[CatAgentContext], content: str) -> None:
+async def _add_hidden_context(context: CatAgentContext, content: str) -> None:
     # Add a hidden context item so that future agent input will know that an action has been performed.
-    thread = ctx.context.thread
-    request_context = ctx.context.request_context
-    await ctx.context.store.add_thread_item(
+    thread = context.thread
+    request_context = context.request_context
+    await context.store.add_thread_item(
         thread.id,
         HiddenContextItem(
-            id=ctx.context.store.generate_item_id("message", thread, ctx.context.request_context),
+            id=context.generate_id("message"),
             thread_id=thread.id,
             created_at=datetime.now(),
             content=content,
         ),
         context=request_context,
     )
+
+
+async def save_cat_name(context: CatAgentContext, name: str) -> tuple[CatState, bool]:
+    """Choose a permanent name once, whether it came from chat or a widget."""
+    name = name.strip()
+    if not name or name.casefold() == "unnamed cat":
+        raise ValueError("Choose a name for the cat.")
+
+    chosen = False
+
+    def choose(state: CatState) -> None:
+        nonlocal chosen
+        if state.name == "Unnamed Cat":
+            state.rename(name)
+            chosen = True
+
+    thread = context.thread
+    state = await context.cats.mutate(thread.id, choose)
+    if chosen:
+        thread.title = f"{state.name}’s Lounge"
+        await context.store.save_thread(thread, context.request_context)
+        await _add_hidden_context(context, f"<CAT_NAME_SELECTED>{state.name}</CAT_NAME_SELECTED>")
+    return state, chosen
 
 
 @function_tool(
@@ -153,7 +175,7 @@ async def feed_cat(
     logger.info("[TOOL CALL] feed_cat")
     state = await _update_state(ctx, lambda s: s.feed())
     flash = f"Fed {state.name} {meal}" if meal else f"{state.name} enjoyed a snack"
-    await _add_hidden_context(ctx, f"<FED_CAT>{flash}</FED_CAT>")
+    await _add_hidden_context(ctx.context, f"<FED_CAT>{flash}</FED_CAT>")
     await _sync_status(ctx, state, flash)
     # No need to return payload for a client tool call; agent must be configured to stop after this tool call.
 
@@ -171,7 +193,7 @@ async def play_with_cat(
     logger.info("[TOOL CALL] play_with_cat")
     state = await _update_state(ctx, lambda s: s.play())
     flash = activity or "Playtime"
-    await _add_hidden_context(ctx, f"<PLAYED_WITH_CAT>{flash}</PLAYED_WITH_CAT>")
+    await _add_hidden_context(ctx.context, f"<PLAYED_WITH_CAT>{flash}</PLAYED_WITH_CAT>")
     await _sync_status(ctx, state, f"{state.name} played: {flash}")
     # No need to return payload for a client tool call; agent must be configured to stop after this tool call.
 
@@ -189,7 +211,7 @@ async def clean_cat(
     logger.info("[TOOL CALL] clean_cat")
     state = await _update_state(ctx, lambda s: s.clean())
     flash = method or "Bath time"
-    await _add_hidden_context(ctx, f"<CLEANED_CAT>{flash}</CLEANED_CAT>")
+    await _add_hidden_context(ctx.context, f"<CLEANED_CAT>{flash}</CLEANED_CAT>")
     await _sync_status(ctx, state, f"{state.name} is fresh: {flash}")
     # No need to return payload for a client tool call; agent must be configured to stop after this tool call.
 
@@ -206,37 +228,10 @@ async def set_cat_name(
 ):
     logger.info('[TOOL CALL] set_cat_name("%s")', name)
 
-    try:
-        state = await _get_state(ctx)
-        if state.name != "Unnamed Cat":
-            await ctx.context.stream(
-                ThreadItemDoneEvent(
-                    item=AssistantMessageItem(
-                        thread_id=ctx.context.thread.id,
-                        id=ctx.context.generate_id("message"),
-                        created_at=datetime.now(),
-                        content=[AssistantMessageContent(text=f"{state.name} is ready to play!")],
-                    ),
-                )
-            )
-            return
-
-        cleaned = name.strip().title()
-        if not cleaned:
-            raise ValueError("A name is required to rename the cat.")
-
-        state = await _update_state(ctx, lambda s: s.rename(cleaned))
-
-        ctx.context.thread.title = f"{state.name}’s Lounge"
-        await ctx.context.store.save_thread(ctx.context.thread, ctx.context.request_context)
-
-        await _add_hidden_context(ctx, f"<CAT_NAME_SELECTED>{state.name}</CAT_NAME_SELECTED>")
+    state, chosen = await save_cat_name(ctx.context, name.title())
+    if chosen:
         await _sync_status(ctx, state, f"Now called {state.name}")
-    except Exception as exc:
-        logger.error("Error setting cat name: %s", exc)
-        raise
-
-    # No need to return payload for a client tool call; agent must be configured to stop after this tool call.
+    return {"name": state.name, "already_named": not chosen}
 
 
 @function_tool(
@@ -313,13 +308,6 @@ async def speak_as_cat(
             },
         )
     )
-    # ctx.context.client_tool_call = ClientToolCall(
-    #     name="cat_say",
-    #     arguments={
-    #         "state": state.to_payload(ctx.context.thread.id),
-    #         "message": message,
-    #     },
-    # )
 
 
 @function_tool(

@@ -16,7 +16,6 @@ from chatkit.types import (
     AssistantMessageContent,
     AssistantMessageItem,
     Attachment,
-    HiddenContextItem,
     StreamOptions,
     ThreadItemDoneEvent,
     ThreadItemReplacedEvent,
@@ -27,12 +26,12 @@ from chatkit.types import (
 )
 from openai.types.responses import ResponseInputContentParam
 
-from .cat_agent import CatAgentContext, cat_agent, cat_status_event
+from .cat_agent import CatAgentContext, cat_agent, cat_status_event, save_cat_name
 from .cat_store import CatStore
 from .memory_store import MemoryStore
 from .thread_item_converter import BasicThreadItemConverter
 from .widgets.name_suggestions_widget import (
-    CatNameSuggestion,
+    CatNameSelectionPayload,
     build_name_suggestions_widget,
 )
 
@@ -85,8 +84,7 @@ class CatAssistantServer(ChatKitServer[dict[str, Any]]):
             request_context=context,
         )
 
-        # All items in the thread are loaded and sent to the agent as input
-        # so that the agent is aware of the full conversation when generating a response.
+        # Give the agent the most recent 20 items, including hidden care updates.
         items_page = await self.store.load_thread_items(
             thread.id,
             after=None,
@@ -128,67 +126,42 @@ class CatAssistantServer(ChatKitServer[dict[str, Any]]):
         sender: WidgetItem | None,
         context: dict[str, Any],
     ) -> AsyncIterator[ThreadStreamEvent]:
-        name = payload["name"].strip()
-        if not name or not sender:
+        if not sender or sender.thread_id != thread.id or not isinstance(payload, dict):
+            return
+        # Read the suggestions from the saved card, including their original descriptions.
+        for row in sender.widget.model_dump().get("children") or []:
+            click = row.get("onClickAction") or {}
+            if click.get("type") == "cats.select_name" and row.get("key") == payload.get("name"):
+                choice = CatNameSelectionPayload.model_validate(click["payload"])
+                break
+        else:
             return
 
-        options = [CatNameSuggestion(**option) for option in payload["options"]]
-        current_state = await self.cat_store.load(thread.id)
-        is_already_named = current_state.name != "Unnamed Cat"
-        selection = current_state.name if is_already_named else name
-        widget = build_name_suggestions_widget(options, selected=selection)
-
-        yield ThreadItemReplacedEvent(
-            item=sender.model_copy(update={"widget": widget}),
+        agent_context = CatAgentContext(
+            thread=thread, store=self.store, cats=self.cat_store, request_context=context
         )
+        try:
+            state, chosen = await save_cat_name(agent_context, choice.name)
+        except ValueError:
+            return
 
-        if is_already_named:
-            message_item = AssistantMessageItem(
-                id=self.store.generate_item_id("message", thread, context),
+        # The name and title must be saved even if the client stops after this event.
+        widget = build_name_suggestions_widget(choice.options, selected=state.name)
+        yield ThreadItemReplacedEvent(item=sender.model_copy(update={"widget": widget}))
+        if chosen:
+            yield cat_status_event(thread.id, state, f"Now called {state.name}")
+            message = f"{state.name}’s profile card is ready. Would you like to see it?"
+        else:
+            message = f"{state.name} already has a name, so we can’t rename them."
+
+        yield ThreadItemDoneEvent(
+            item=AssistantMessageItem(
+                id=agent_context.generate_id("message"),
                 thread_id=thread.id,
                 created_at=datetime.now(),
-                content=[
-                    AssistantMessageContent(
-                        text=f"{current_state.name} already has a name, so we can't rename them."
-                    )
-                ],
+                content=[AssistantMessageContent(text=message)],
             )
-            yield ThreadItemDoneEvent(item=message_item)
-            return
-
-        # Save the name in the cat store and update the thread title in the chatkit store.
-        state = await self.cat_store.mutate(thread.id, lambda s: s.rename(name))
-        title = f"{state.name}’s Lounge"
-        thread.title = title
-        await self.store.save_thread(thread, context)
-
-        # Add a hidden context item so that future agent input will know that the user
-        # has selected a name from the suggestions list.
-        await self.store.add_thread_item(
-            thread.id,
-            HiddenContextItem(
-                id=self.store.generate_item_id("message", thread, context),
-                thread_id=thread.id,
-                created_at=datetime.now(),
-                content=f"<CAT_NAME_SELECTED>{state.name}</CAT_NAME_SELECTED>",
-            ),
-            context=context,
         )
-        yield cat_status_event(thread.id, state, f"Now called {state.name}")
-
-        message_item = AssistantMessageItem(
-            id=self.store.generate_item_id("message", thread, context),
-            thread_id=thread.id,
-            created_at=datetime.now(),
-            content=[
-                AssistantMessageContent(
-                    text=f"Love that choice. {state.name}’s profile card is now ready. Would you like to check it out?"
-                )
-            ],
-        )
-        # No need to explicitly save the assistant message item in the store.
-        # It will be automatically saved when the agent response is streamed.
-        yield ThreadItemDoneEvent(item=message_item)
 
 
 def create_chatkit_server() -> CatAssistantServer | None:

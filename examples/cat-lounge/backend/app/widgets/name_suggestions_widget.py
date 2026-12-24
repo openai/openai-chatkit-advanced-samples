@@ -31,11 +31,9 @@ def build_name_suggestions_widget(
     selected: str | None = None,
 ) -> WidgetRoot:
     """Render the selectable list widget for cat name suggestions."""
-    print(f"Building name suggestions widget with selected: {selected}")
-    print(f"Names: {names}")
     return name_suggestions_widget_template.build(
         data={
             "items": [suggestion.model_dump() for suggestion in names],
-            "selected": selected.strip().title() if selected else None,
+            "selected": selected,
         }
     )
