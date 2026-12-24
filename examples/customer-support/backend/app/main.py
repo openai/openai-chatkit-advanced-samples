@@ -3,37 +3,27 @@ from __future__ import annotations
 from collections.abc import AsyncGenerator
 from typing import Any
 
-from chatkit.server import StreamingResult
+from chatkit_sample.http import chatkit_response
+from chatkit_sample.sessions import install_sessions
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
-from fastapi.responses import Response, StreamingResponse
+from fastapi.responses import Response
 from starlette.datastructures import UploadFile
 from starlette.formparsers import MultiPartException, MultiPartParser
-from starlette.responses import JSONResponse
 
-from .server import CustomerSupportServer, create_chatkit_server
+from .server import CustomerSupportServer
 
 DEFAULT_THREAD_ID = "demo_default_thread"
 
 app = FastAPI(title="ChatKit Customer Support API")
 
-customer_support_server: CustomerSupportServer = create_chatkit_server()
-
-
-def get_server() -> CustomerSupportServer:
-    return customer_support_server
+get_server = install_sessions(app, "support", CustomerSupportServer)
 
 
 @app.post("/support/chatkit")
 async def chatkit_endpoint(
     request: Request, server: CustomerSupportServer = Depends(get_server)
 ) -> Response:
-    payload = await request.body()
-    result = await server.process(payload, {"request": request})
-    if isinstance(result, StreamingResult):
-        return StreamingResponse(result, media_type="text/event-stream")
-    if hasattr(result, "json"):
-        return Response(content=result.json, media_type="application/json")
-    return JSONResponse(result)
+    return await chatkit_response(request, server, {"request": request})
 
 
 async def _read_upload(request: Request, limit: int) -> bytes:
@@ -78,6 +68,7 @@ async def upload_attachment(
     request: Request,
     server: CustomerSupportServer = Depends(get_server),
 ) -> dict[str, Any]:
+    await server.store.load_attachment(attachment_id, {"request": request})
     data = await _read_upload(request, server.attachment_uploader.max_bytes)
     attachment = await server.attachment_uploader.write_file(
         attachment_id, data, {"request": request}
@@ -101,15 +92,10 @@ async def download_attachment(
         content=data,
         media_type=attachment.mime_type,
         headers={
-            "Cache-Control": "private, max-age=600",
             "Content-Disposition": "inline",
             "X-Content-Type-Options": "nosniff",
         },
     )
-
-
-def _thread_param(thread_id: str | None) -> str:
-    return thread_id or DEFAULT_THREAD_ID
 
 
 @app.get("/support/customer")
@@ -120,8 +106,9 @@ async def customer_snapshot(
     ),
     server: CustomerSupportServer = Depends(get_server),
 ) -> dict[str, Any]:
-    key = _thread_param(thread_id)
-    data = server.agent_state.to_dict(key)
+    if thread_id is not None:
+        await server.store.load_thread(thread_id, {})
+    data = server.agent_state.to_dict(thread_id or DEFAULT_THREAD_ID)
     return {"customer": data}
 
 

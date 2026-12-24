@@ -33,3 +33,6 @@ class CatStore:
             state = self._ensure(thread_id)
             mutator(state)
             return state.clone()
+
+    def delete(self, thread_id: str) -> None:
+        self._states.pop(thread_id, None)

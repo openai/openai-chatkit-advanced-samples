@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import logging
 from datetime import datetime
 from typing import Annotated, List
 
@@ -18,9 +17,6 @@ from ..agents.event_finder_agent import EventFinderContext, event_finder_agent
 from ..agents.puzzle_agent import puzzle_agent
 from ..data.article_store import ArticleMetadata, ArticleRecord, ArticleStore
 from ..widgets.article_list_widget import build_article_list_widget
-
-logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger(__name__)
 
 INSTRUCTIONS = """
     You are News Guide, a service-forward assistant focused on helping readers quickly
@@ -125,7 +121,6 @@ async def search_articles_by_tags(
     ctx: RunContextWrapper[NewsAgentContext],
     tags: List[str],
 ) -> ArticleSearchResult:
-    logger.info("[TOOL CALL] search_articles_by_tags %s", tags)
     if not tags:
         raise ValueError("Please provide at least one tag to search for.")
     tags = [tag.strip().lower() for tag in tags if tag and tag.strip()]
@@ -147,7 +142,6 @@ async def search_articles_by_author(
     author: str,
 ) -> AuthorSearchResult:
     author = author.strip()
-    logger.info("[TOOL CALL] search_articles_by_author %s", author)
     if not author:
         raise ValueError("Please provide an author name to search for.")
     display_name = " ".join(author.split("-")).title()
@@ -165,7 +159,6 @@ async def search_articles_by_author(
 async def list_available_tags_and_keywords(
     ctx: RunContextWrapper[NewsAgentContext],
 ) -> TagsAndKeywords:
-    logger.info("[TOOL CALL] list_available_tags_and_keywords")
     await ctx.context.stream(ProgressUpdateEvent(text="Referencing available tags and keywords..."))
     return TagsAndKeywords.model_validate(ctx.context.articles.list_available_tags_and_keywords())
 
@@ -181,7 +174,6 @@ async def search_articles_by_keywords(
     keywords: List[str],
 ) -> ArticleSearchResult:
     cleaned = [keyword.strip().lower() for keyword in keywords if keyword and keyword.strip()]
-    logger.info("[TOOL CALL] search_articles_by_keywords %s", cleaned)
     if not cleaned:
         raise ValueError("Please provide at least one non-empty keyword to search for.")
     formatted = ", ".join(cleaned)
@@ -202,7 +194,6 @@ async def search_articles_by_exact_text(
     text: str,
 ) -> ArticleSearchResult:
     trimmed = text.strip()
-    logger.info("[TOOL CALL] search_articles_by_exact_text %s", trimmed)
     if not trimmed:
         raise ValueError("Please provide a non-empty text string to search for.")
     await ctx.context.stream(ProgressUpdateEvent(text=f"Scanning articles for: {trimmed}"))
@@ -221,7 +212,6 @@ async def get_article_by_id(
     ctx: RunContextWrapper[NewsAgentContext],
     article_id: str,
 ) -> ArticleRecordResult:
-    logger.info("[TOOL CALL] get_article_by_id %s", article_id)
     await ctx.context.stream(ProgressUpdateEvent(text="Loading article..."))
     record = ctx.context.articles.get_article(article_id)
     if not record:
@@ -264,28 +254,23 @@ async def show_article_list_widget(
     articles: List[ArticleMetadata],
     message: str,
 ):
-    logger.info("[TOOL CALL] show_article_list_widget %s", len(articles))
     if not articles:
         raise ValueError("Provide at least one article metadata entry before calling this tool.")
 
-    try:
-        await ctx.context.stream(
-            ThreadItemDoneEvent(
-                item=AssistantMessageItem(
-                    thread_id=ctx.context.thread.id,
-                    id=ctx.context.generate_id("message"),
-                    created_at=datetime.now(),
-                    content=[AssistantMessageContent(text=message)],
-                ),
-            )
+    await ctx.context.stream(
+        ThreadItemDoneEvent(
+            item=AssistantMessageItem(
+                thread_id=ctx.context.thread.id,
+                id=ctx.context.generate_id("message"),
+                created_at=datetime.now(),
+                content=[AssistantMessageContent(text=message)],
+            ),
         )
+    )
 
-        widget = build_article_list_widget(articles)
-        titles = ", ".join(article.title for article in articles)
-        await ctx.context.stream_widget(widget, copy_text=titles)
-    except Exception as exc:
-        logger.error("[ERROR] show_article_list_widget: %s", exc)
-        raise
+    widget = build_article_list_widget(articles)
+    titles = ", ".join(article.title for article in articles)
+    await ctx.context.stream_widget(widget, copy_text=titles)
 
 
 # -- Helper functions -------------------------------------------------------

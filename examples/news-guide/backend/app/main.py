@@ -4,46 +4,28 @@ from __future__ import annotations
 
 from typing import Any
 
-from chatkit.server import StreamingResult
+from chatkit_sample.http import chatkit_response
+from chatkit_sample.sessions import install_sessions
 from fastapi import Depends, FastAPI, HTTPException, Request, status
-from fastapi.responses import Response, StreamingResponse
-from starlette.responses import JSONResponse
+from fastapi.responses import Response
 
 from .data.article_store import ArticleMetadata
 from .request_context import RequestContext
-from .server import NewsAssistantServer, create_chatkit_server
+from .server import NewsAssistantServer
 from .widgets.preview_widgets import build_article_preview_widget, build_author_preview_widget
 
 app = FastAPI(title="ChatKit API")
 
-_chatkit_server: NewsAssistantServer | None = create_chatkit_server()
-
-
-def get_chatkit_server() -> NewsAssistantServer:
-    if _chatkit_server is None:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=(
-                "ChatKit dependencies are missing. Install the ChatKit Python "
-                "package to enable the conversational endpoint."
-            ),
-        )
-    return _chatkit_server
+get_chatkit_server = install_sessions(app, "news", NewsAssistantServer)
 
 
 @app.post("/chatkit")
 async def chatkit_endpoint(
     request: Request, server: NewsAssistantServer = Depends(get_chatkit_server)
 ) -> Response:
-    payload = await request.body()
     article_id = request.headers.get("article-id")
     context = RequestContext(request=request, article_id=article_id)
-    result = await server.process(payload, context)
-    if isinstance(result, StreamingResult):
-        return StreamingResponse(result, media_type="text/event-stream")
-    if hasattr(result, "json"):
-        return Response(content=result.json, media_type="application/json")
-    return JSONResponse(result)
+    return await chatkit_response(request, server, context)
 
 
 FEATURED_ARTICLE_IDS = [

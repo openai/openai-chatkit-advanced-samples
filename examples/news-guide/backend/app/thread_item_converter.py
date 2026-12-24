@@ -27,19 +27,14 @@ class NewsGuideThreadItemConverter(ThreadItemConverter):
         """
         Represent a tagged article in the model input so the agent can load it by id.
         """
-        tag_data = tag.data or {}
-        tag_type = tag_data.get("type")
-
-        if tag_type == "author":
-            author_name = (tag_data.get("author") or tag.text).strip()
-            author_id = (tag_data.get("author_id") or tag.id or "").strip()
+        # The entity ID and text are typed. Extra tag data is arbitrary client JSON.
+        if tag.id.startswith("author:"):
+            author_id = tag.id.removeprefix("author:").strip()
             marker = f"<AUTHOR_REFERENCE>{author_id}</AUTHOR_REFERENCE>"
-            text = f"Tagged author: {author_name}\n{marker}"
+            text = f"Tagged author: {tag.text}\n{marker}"
         else:
-            display_title = tag_data.get("title") or tag.text
-            article_id = (tag_data.get("article_id") or tag.id or "").strip()
-            marker = f"<ARTICLE_REFERENCE>{article_id}</ARTICLE_REFERENCE>"
-            text = f"Tagged article: {display_title}\n{marker}"
+            marker = f"<ARTICLE_REFERENCE>{tag.id.strip()}</ARTICLE_REFERENCE>"
+            text = f"Tagged article: {tag.text}\n{marker}"
         return ResponseInputTextParam(
             type="input_text",
             text=text,

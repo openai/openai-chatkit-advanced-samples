@@ -143,6 +143,9 @@ class AirlineStateManager:
         profile.log("Added note: enjoys single-origin drip coffee.", kind="info")
         return profile
 
+    def delete(self, thread_id: str) -> None:
+        self._states.pop(thread_id, None)
+
     def get_profile(self, thread_id: str) -> CustomerProfile:
         if thread_id not in self._states:
             self._states[thread_id] = self._create_default_state()

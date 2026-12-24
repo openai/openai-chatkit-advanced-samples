@@ -20,7 +20,7 @@ class StationTests(unittest.TestCase):
     def test_manual_edits_keep_other_additions(self):
         server = MetroMapServer()
         with patch.dict(app.dependency_overrides, {get_chatkit_server: lambda: server}):
-            with TestClient(app) as client:
+            with TestClient(app, base_url="http://localhost") as client:
                 snapshot = client.get("/map").json()
                 server.metro_map_store.add_station("Carina", "orange")
                 self.assertEqual(client.post("/map", json=snapshot).status_code, 405)

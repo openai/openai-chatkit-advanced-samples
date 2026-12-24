@@ -1,21 +1,12 @@
 """Run from each example's backend with python -m unittest discover -s ../../../tests."""
 
-import os
 import unittest
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 
+from browser_server import SAMPLE, app
 from chatkit.types import ThreadMetadata
+from chatkit_sample.store import MemoryStore
 from fastapi.testclient import TestClient
-
-# Customer Support constructs a transcription client on import. Never use real credentials.
-os.environ["OPENAI_API_KEY"] = "offline-test"
-os.environ["OPENAI_AGENTS_DISABLE_TRACING"] = "1"
-
-from app.main import app
-from app.memory_store import MemoryStore
-
-SAMPLE = Path.cwd().parent.name
 
 
 class StoreTests(unittest.IsolatedAsyncioTestCase):
@@ -35,17 +26,16 @@ class StoreTests(unittest.IsolatedAsyncioTestCase):
 class SampleTests(unittest.TestCase):
     def test_list_threads(self):
         endpoint = "/support/chatkit" if SAMPLE == "customer-support" else "/chatkit"
-        with TestClient(app) as client:
+        with TestClient(app, base_url="http://localhost") as client:
             response = client.post(endpoint, json={"type": "threads.list", "params": {}})
             self.assertEqual(response.status_code, 200, response.text)
             self.assertEqual(response.json()["data"], [])
 
     def test_sample_data(self):
-        with TestClient(app) as client:
+        with TestClient(app, base_url="http://localhost") as client:
             match SAMPLE:
                 case "cat-lounge":
-                    cat = client.get("/cats/test-thread").json()["cat"]
-                    self.assertEqual(cat["threadId"], "test-thread")
+                    self.assertEqual(client.get("/cats/test-thread").status_code, 404)
                 case "customer-support":
                     customer = client.get("/support/customer").json()["customer"]
                     self.assertTrue(customer["customer_id"])

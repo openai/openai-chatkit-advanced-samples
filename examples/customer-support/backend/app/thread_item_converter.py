@@ -1,5 +1,5 @@
 from chatkit.agents import ThreadItemConverter
-from chatkit.types import Attachment, HiddenContextItem
+from chatkit.types import Attachment, HiddenContextItem, UserMessageTagContent
 from openai.types.responses import ResponseInputImageParam, ResponseInputTextParam
 from openai.types.responses.response_input_item_param import Message
 
@@ -21,6 +21,10 @@ class CustomerSupportThreadItemConverter(ThreadItemConverter):
             image_url=str(stored.preview_url),
             detail="auto",
         )
+
+    async def tag_to_message_content(self, tag: UserMessageTagContent) -> ResponseInputTextParam:
+        # This demo has no entity lookup. Treat a pasted tag as plain user text.
+        return ResponseInputTextParam(type="input_text", text=tag.text)
 
     async def hidden_context_to_input(self, item: HiddenContextItem):
         return Message(

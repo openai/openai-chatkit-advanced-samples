@@ -8,19 +8,20 @@ const backendTarget = process.env.BACKEND_URL ?? "http://127.0.0.1:8002";
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
+    cors: false,
     port: 5172,
     proxy: {
       "/chatkit": {
         target: backendTarget,
-        changeOrigin: true,
+        changeOrigin: false,
       },
       "/articles": {
         target: backendTarget,
-        changeOrigin: true,
+        changeOrigin: false,
       },
       "/tags": {
         target: backendTarget,
-        changeOrigin: true,
+        changeOrigin: false,
       },
     },
   },

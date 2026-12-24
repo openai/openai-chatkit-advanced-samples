@@ -1,6 +1,6 @@
 # Metro Map
 
-Plan a route or extend the fictional Orbital Transit network. All conversations share a map until you restart the backend.
+Plan a route or extend the fictional Orbital Transit network. Conversations in one browser session share a map until the session expires or you restart the backend.
 
 ## Quickstart
 
@@ -18,4 +18,4 @@ Follow the [setup instructions](../../README.md#quickstart), run `npm run metro-
 - The [agent](backend/app/agents/metro_map_agent.py) reads the network with `get_map`, `list_lines`, `list_stations` and `get_station`. The `plan_route` tool checks each pair of stops against the map before attaching station sources.
 - The [React panel](frontend/src/components/ChatKitPanel.tsx) returns the selected station IDs to the `get_selected_stations` client tool. It also handles the chat header’s theme toggle and locks map interactions while a response streams.
 - The [server](backend/app/server.py) handles `line.select`, records `<LINE_SELECTED>` and sends a `location_select_mode` effect. Switching conversations clears the arrows. The [canvas](frontend/src/components/MetroMapCanvas.tsx) sends the chosen end back to chat.
-- The [station form](frontend/src/components/MapPanel.tsx) sends a name and line ID to `POST /map/stations`. The form and the agent use the same [placement code](backend/app/data/metro_map_store.py). Reload another tab to see the latest additions.
+- The [station form](frontend/src/components/MapPanel.tsx) sends a name and line ID to `POST /map/stations`. The form and the agent use the same [placement code](backend/app/data/metro_map_store.py). Reload another tab in that session to see the latest additions.

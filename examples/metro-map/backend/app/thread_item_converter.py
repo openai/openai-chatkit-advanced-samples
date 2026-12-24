@@ -30,9 +30,8 @@ class MetroMapThreadItemConverter(ThreadItemConverter):
 
     async def tag_to_message_content(self, tag: UserMessageTagContent) -> ResponseInputTextParam:
         """Represent a tagged station with all inline details for the model."""
-        tag_data = tag.data or {}
-        station_id = (tag_data.get("station_id") or tag.id or "").strip()
-        station_name = (tag_data.get("name") or tag.text or station_id).strip()
+        station_id = tag.id.strip()
+        station_name = tag.text.strip() or station_id
 
         station = self.metro_map_store.find_station(station_id) if station_id else None
         if not station:

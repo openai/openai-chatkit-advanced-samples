@@ -4,18 +4,15 @@ CatAssistantServer implements the ChatKitServer interface.
 
 from __future__ import annotations
 
-import logging
 from datetime import datetime
 from typing import Any, AsyncIterator
 
-from agents import Runner
-from chatkit.agents import ResponseStreamConverter, stream_agent_response
+from chatkit.agents import ResponseStreamConverter
 from chatkit.server import ChatKitServer
 from chatkit.types import (
     Action,
     AssistantMessageContent,
     AssistantMessageItem,
-    Attachment,
     StreamOptions,
     ThreadItemDoneEvent,
     ThreadItemReplacedEvent,
@@ -24,18 +21,16 @@ from chatkit.types import (
     UserMessageItem,
     WidgetItem,
 )
-from openai.types.responses import ResponseInputContentParam
+from chatkit_sample.store import MemoryStore
+from chatkit_sample.stream import agent_stream
 
 from .cat_agent import CatAgentContext, cat_agent, cat_status_event, save_cat_name
 from .cat_store import CatStore
-from .memory_store import MemoryStore
 from .thread_item_converter import BasicThreadItemConverter
 from .widgets.name_suggestions_widget import (
     CatNameSelectionPayload,
     build_name_suggestions_widget,
 )
-
-logging.basicConfig(level=logging.INFO)
 
 
 class CatAssistantServer(ChatKitServer[dict[str, Any]]):
@@ -45,8 +40,8 @@ class CatAssistantServer(ChatKitServer[dict[str, Any]]):
         self.store: MemoryStore = MemoryStore()
         super().__init__(self.store)
 
-        # Define additional instance variables for convenience.
         self.cat_store = CatStore()
+        self.store.on_delete = self.cat_store.delete
         self.thread_item_converter = BasicThreadItemConverter()
 
     # -- Required overrides ----------------------------------------------------
@@ -99,24 +94,18 @@ class CatAssistantServer(ChatKitServer[dict[str, Any]]):
         # Translate ChatKit thread items into agent input.
         input_items = await self.thread_item_converter.to_agent_input(items)
 
-        result = Runner.run_streamed(
+        async with agent_stream(
             cat_agent,
             input_items,
-            context=agent_context,
-        )
-
-        async for event in stream_agent_response(
-            agent_context, result, converter=ResponseStreamConverter(partial_images=3)
-        ):
-            yield event
-        return
+            agent_context,
+            converter=ResponseStreamConverter(partial_images=3),
+        ) as events:
+            async for event in events:
+                yield event
 
     def get_stream_options(self, thread: ThreadMetadata, context: dict[str, Any]) -> StreamOptions:
         # Don't allow stream cancellation because most cat-lounge interactions update the cat's state.
         return StreamOptions(allow_cancel=False)
-
-    async def to_message_content(self, _input: Attachment) -> ResponseInputContentParam:
-        raise RuntimeError("File attachments are not supported in this demo.")
 
     # -- Helpers ----------------------------------------------------
     async def _handle_select_name_action(
@@ -162,8 +151,3 @@ class CatAssistantServer(ChatKitServer[dict[str, Any]]):
                 content=[AssistantMessageContent(text=message)],
             )
         )
-
-
-def create_chatkit_server() -> CatAssistantServer | None:
-    """Return a configured ChatKit server instance if dependencies are available."""
-    return CatAssistantServer()
