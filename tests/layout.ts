@@ -17,6 +17,10 @@ try {
   await page.addInitScript(() => {
     customElements.define("openai-chatkit", class extends HTMLElement {
       setOptions() {}
+      setComposerValue({ files }: { files: File[] }) {
+        this.dataset.photo = files[0].name;
+      }
+      focusComposer() {}
     });
   });
   await page.route("**/*", (route) => {
@@ -63,6 +67,40 @@ try {
           return left >= map.left && top >= map.top && right <= map.right && bottom <= map.bottom;
         });
       });
+    }
+  }
+  if (sample === "customer-support") {
+    const chat = page.locator("openai-chatkit");
+    await chat.dispatchEvent("chatkit.ready");
+    for (const action of ["switch threads", "pick another photo"]) {
+      // Finish the first selection last, even if its fetch was cancelled.
+      const delayedPhoto = await page.evaluateHandle(() => {
+        const fetch = window.fetch;
+        const photo = Promise.withResolvers<Response>();
+        window.fetch = (url, options) => {
+          if (!String(url).includes("tokyo-")) return fetch(url, options);
+          window.fetch = fetch;
+          return photo.promise;
+        };
+        return () => {
+          if (window.fetch !== fetch) throw new Error("The Tokyo photo was never requested");
+          photo.resolve(new Response(new Blob(["Tokyo"], { type: "image/webp" })));
+        };
+      });
+      await page.getByText("Tokyo", { exact: true }).click();
+      if (action === "switch threads") {
+        const next = page.waitForResponse("**/support/customer?thread_id=next");
+        await chat.evaluate((el) => el.dispatchEvent(
+          new CustomEvent("chatkit.thread.change", { detail: { threadId: "next" } })
+        ));
+        await next;
+      } else {
+        await page.getByText("Paris", { exact: true }).click();
+        await page.locator('openai-chatkit[data-photo="Paris.webp"]').waitFor();
+      }
+      await delayedPhoto.evaluate((finish) => finish());
+      const expected = action === "switch threads" ? null : "Paris.webp";
+      assert.equal(await chat.getAttribute("data-photo"), expected);
     }
   }
   assert.deepEqual(errors, []);

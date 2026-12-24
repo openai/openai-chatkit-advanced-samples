@@ -26,4 +26,4 @@ To dictate a request, select the microphone and grant microphone access. The [tr
 
 ## Before sharing the demo
 
-The upload URLs are local and unsigned. The server keeps files in memory and checks basic file signatures. Read [Running the samples safely](../../SECURITY.md#running-the-samples-safely) before using a tunnel or sharing the app. Keep the UI and API on the same origin and follow the [domain setup](../../agents.md#domains-and-access) for Customer Support.
+The upload URLs are local and unsigned. The server keeps files in memory and checks basic file signatures. Deleting a chat can leave uploaded photos accessible through their original URLs. Restart the backend to clear all uploads. Read [Running the samples safely](../../SECURITY.md#running-the-samples-safely) before using a tunnel or sharing the app. Keep the UI and API on the same origin and follow the [domain setup](../../agents.md#domains-and-access) for Customer Support.

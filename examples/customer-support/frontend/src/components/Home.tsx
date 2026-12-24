@@ -70,6 +70,7 @@ export default function Home({ scheme, onThemeChange }: HomeProps) {
           </section>
 
           <CustomerContextPanel
+            key={threadId}
             profile={profile}
             loading={loading}
             error={error}
