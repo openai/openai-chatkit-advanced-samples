@@ -23,7 +23,7 @@ try {
       });
     }
     if (pathname === "/support/customer") {
-      return route.fulfill({ json: { customer: { name: "Jordan Miles" } } });
+      return route.fulfill({ json: { customer: { name: "Jordan Miles", scenario_date: "2025-10-01" } } });
     }
     if (pathname === "/map") {
       const map = JSON.parse(readFileSync("../backend/app/data/metro_map.json", "utf8"));

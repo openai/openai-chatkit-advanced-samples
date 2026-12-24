@@ -11,10 +11,29 @@ from chatkit.types import ClientEffectEvent
 
 with patch.dict(os.environ, {"OPENAI_API_KEY": "offline-test"}):
     from app.airline_state import AirlineStateManager
-    from app.server import CustomerSupportServer
+    from app.server import CustomerSupportServer, _profile_to_input_item
 
 
 class ProfileEffectTests(unittest.IsolatedAsyncioTestCase):
+    def test_starter_prompts_have_the_same_facts_as_the_panel(self):
+        state = AirlineStateManager()
+        profile = state.get_profile("a")
+        state.mark_widget_consumed("a", "internal-widget")
+        panel = state.to_dict("a")
+        text = _profile_to_input_item(profile)["content"][0]["text"]
+        for fact in (
+            profile.loyalty_progress.next_tier,
+            str(profile.loyalty_progress.points_earned),
+            profile.loyalty_progress.renewal_date,
+            *profile.spotlight,
+            *profile.tier_benefits,
+        ):
+            self.assertIn(fact, text)
+        self.assertIn(panel["scenario_date"], text)
+        self.assertLess(panel["scenario_date"], profile.segments[0].date)
+        self.assertNotIn("internal-widget", text)
+        self.assertNotIn("booked_widget_ids", panel)
+
     async def test_tool_and_widget_updates_include_the_source_thread(self):
         server = CustomerSupportServer(agent_state=AirlineStateManager())
         context = SimpleNamespace(thread=SimpleNamespace(id="thread-a"), stream=AsyncMock())

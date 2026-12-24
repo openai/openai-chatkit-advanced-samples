@@ -31,6 +31,7 @@ export type LoyaltyProgress = {
 };
 
 export type CustomerProfile = {
+  scenario_date: string;
   customer_id: string;
   name: string;
   loyalty_status: string;
