@@ -28,12 +28,27 @@ IMAGE_LOADERS = {
 }
 
 
+def _animated_png(data: bytes) -> bool:
+    # libvips reads only the default frame of an APNG. The animation control
+    # chunk, if present, must precede the first image data chunk.
+    offset = 8  # PNG signature
+    while offset + 12 <= len(data):
+        kind = data[offset + 4 : offset + 8]
+        if kind == b"acTL":
+            return True
+        if kind == b"IDAT":
+            return False
+        offset += 12 + int.from_bytes(data[offset : offset + 4], "big")
+    return False
+
+
 def _check_image(data: bytes, mime: str) -> None:
     try:
         # Only invoke the selected format's decoder. Read the header first,
         # then force a sequential decode without allocating a second full image.
         image = IMAGE_LOADERS[mime](data, access="sequential", fail_on="warning")
-        if image.width * image.height > 16_000_000 or image.get_n_pages() != 1:
+        animated = image.get_n_pages() != 1 or (mime == "image/png" and _animated_png(data))
+        if animated or image.width * image.height > 16_000_000:
             raise HTTPException(415, "Choose a still image up to 16 megapixels.")
         image.avg()
     except pyvips.Error as exc:

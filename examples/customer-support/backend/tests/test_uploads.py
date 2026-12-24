@@ -57,6 +57,17 @@ class UploadTests(unittest.TestCase):
         self.assertEqual(self.client.post(png, content=broken).status_code, 415)
         self.assertEqual(self.client.post(png, content=PNG).status_code, 200)
 
+    def test_animated_png_is_not_a_still_photo(self):
+        # A 1x1 red and blue animation, readable as a still PNG by many decoders.
+        animated = base64.b64decode(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAACGFjVEwAAAACAAAAAPONk3AAAAAaZmNU"
+            "TAAAAAAAAAABAAAAAQAAAAAAAAAAAAEACgAAWn8w0AAAAAxJREFUeJxj+M/AAAADAQEAyf6S7wAAABpm"
+            "Y1RMAAAAAQAAAAEAAAABAAAAAAAAAAAAAQAKAADBDNoEAAAAEGZkQVQAAAACeJxjYGD4DwABAwEAaL/t"
+            "9AAAAABJRU5ErkJggg=="
+        )
+        url = self.create(size=len(animated)).json()["upload_descriptor"]["url"]
+        self.assertEqual(self.client.post(url, content=animated).status_code, 415)
+
     def test_unrelated_origin_has_no_access(self):
         response = self.client.get("/support/customer", headers={"Origin": "https://example.org"})
         self.assertNotIn("access-control-allow-origin", response.headers)

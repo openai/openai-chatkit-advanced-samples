@@ -80,7 +80,7 @@ npm run test --if-present
 npm run build
 ```
 
-Install the browser test dependency with `npm ci` at the repository root. After installing the backend and building the frontend, run both checks from `frontend`. They use Chrome by default. Set `CHROME_PATH` to use a different Chromium executable.
+Install the browser test dependency with `npm ci --ignore-scripts` at the repository root. After installing the backend and building the frontend, run both checks from `frontend`. They use Chrome by default. Set `CHROME_PATH` to use a different Chromium executable.
 
 ```sh
 node --experimental-strip-types ../../../tests/layout.ts
