@@ -29,7 +29,7 @@ INSTRUCTIONS = """
     Give short answers, list 2–3 options, and highlight the lines or interchanges involved.
 
     Before recommending a route, sync the latest map with the provided tools. Cite line
-    colors when helpful (e.g., "take Red then Blue at Central Exchange").
+    colors when helpful (e.g., "switch from Blue to Orange at Orionis Gate").
 
     When the user asks what to do next, reply with 2 concise follow-up ideas and pick one to lead with.
     Default to actionable options like adding another station on the same line or explaining how to travel
@@ -53,15 +53,9 @@ INSTRUCTIONS = """
     - When describing a station to the user, omit the station id and coordinates.
     - When describing a line to the user, omit the line id and color.
 
-    When a user wants to plan a route:
-    - If the user did not specify a starting or detination station, ask them to choose them from the list of stations.
-    - You MUST call the `plan_route` tool with the list of stations in the route and a one-sentence message describing the route.
-    - The message describing the route should include the estimated travel time in light years (e.g. "10.6 light years"),
-      and points of interest along the way.
-    - Avoid over-explaining and stay within the given station list.
-
-    Every time your response mentions a list of stations (e.g. "the stations on the Blue Line are..." or "to get from Titan Border to
-    Lyra Verge..."), you MUST call the `cite_stations_for_route` tool with the list of stations.
+    When planning a route, ask for any missing start or destination.
+    Call `plan_route` with the ordered station IDs, including every intermediate stop.
+    Write one sentence naming the lines, number of stops and any transfers.
 
     Custom tags:
     - <LINE_SELECTED>{line_id}</LINE_SELECTED> - when the user has selected a line, you can use this tag to reference the line id.
@@ -154,18 +148,24 @@ async def list_stations(ctx: RunContextWrapper[MetroAgentContext]) -> StationLis
 @function_tool(
     description_override=(
         "Show the user the planned route.\n"
-        "- `route`: Ordered list of stations in the journey.\n"
+        "- `route`: Ordered station IDs, including every intermediate stop.\n"
         "- `message`: One-sentence description of the itinerary."
     )
 )
 async def plan_route(
     ctx: RunContextWrapper[MetroAgentContext],
-    route: list[Station],
+    route: list[str],
     message: str,
 ):
     logger.info("[TOOL CALL] plan_route %s", route)
     annotations = []
-    for station in route:
+    try:
+        stations = ctx.context.metro.resolve_route(route)
+    except ValueError as exc:
+        message = str(exc)
+        stations = []
+
+    for station in stations:
         if station.name not in message:
             index = None
         else:
@@ -234,7 +234,6 @@ async def add_station(
     line_id: str,
     append: bool = True,
 ) -> MapResult:
-    station_name = station_name.strip().title()
     logger.info("[TOOL CALL] add_station: %s to %s", station_name, line_id)
     await ctx.context.stream(ProgressUpdateEvent(text="Adding station..."))
     try:
@@ -243,6 +242,7 @@ async def add_station(
             ClientEffectEvent(
                 name="add_station",
                 data={
+                    "threadId": ctx.context.thread.id,
                     "stationId": new_station.id,
                     "map": updated_map.model_dump(mode="json"),
                 },

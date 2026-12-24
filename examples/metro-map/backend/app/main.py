@@ -10,7 +10,6 @@ from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel
 from starlette.responses import JSONResponse
 
-from .data.metro_map_store import MetroMap
 from .request_context import RequestContext
 from .server import MetroMapServer, create_chatkit_server
 
@@ -53,16 +52,17 @@ async def read_map(
     return {"map": server.metro_map_store.dump_for_client()}
 
 
-class MapUpdatePayload(BaseModel):
-    map: MetroMap
+class StationRequest(BaseModel):
+    name: str
+    lineId: str
 
 
-@app.post("/map")
-async def write_map(
-    payload: MapUpdatePayload, server: MetroMapServer = Depends(get_chatkit_server)
+@app.post("/map/stations")
+async def add_station(
+    payload: StationRequest, server: MetroMapServer = Depends(get_chatkit_server)
 ) -> dict[str, Any]:
     try:
-        server.metro_map_store.set_map(payload.map)
+        metro, station = server.metro_map_store.add_station(payload.name, payload.lineId)
     except ValueError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
-    return {"map": payload.map.model_dump(mode="json")}
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"map": metro.model_dump(mode="json"), "stationId": station.id}

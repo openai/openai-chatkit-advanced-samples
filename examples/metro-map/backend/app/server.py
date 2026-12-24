@@ -96,7 +96,7 @@ class MetroMapServer(ChatKitServer[RequestContext]):
         context: RequestContext,
     ) -> AsyncIterator[ThreadStreamEvent]:
         if action.type == "line.select":
-            if action.payload is None:
+            if not isinstance(action.payload, dict):
                 return
             async for event in self._handle_line_select_action(
                 thread, action.payload, sender, context
@@ -117,19 +117,24 @@ class MetroMapServer(ChatKitServer[RequestContext]):
         sender: WidgetItem | None,
         context: RequestContext,
     ) -> AsyncIterator[ThreadStreamEvent]:
-        line_id = payload["id"]
+        line_id = payload.get("id")
+        if not isinstance(line_id, str) or not self.metro_map_store.find_line(line_id):
+            return
+        if not sender or sender.thread_id != thread.id:
+            return
+        rows = sender.widget.model_dump().get("children") or []
+        if not any(
+            row.get("key") == line_id
+            and (row.get("onClickAction") or {}).get("type") == "line.select"
+            for row in rows
+        ):
+            return
 
         # Update the widget to show the selected line and disable further clicks.
         updated_widget = build_line_select_widget(
             self.metro_map_store.list_lines(),
             selected=line_id,
         )
-
-        if sender:
-            updated_widget_item = sender.model_copy(update={"widget": updated_widget})
-            yield ThreadItemReplacedEvent(
-                item=updated_widget_item,
-            )
 
         # Add hidden context so the agent can pick up the chosen line id on the next run.
         await self.store.add_thread_item(
@@ -143,6 +148,7 @@ class MetroMapServer(ChatKitServer[RequestContext]):
             context=context,
         )
 
+        yield ThreadItemReplacedEvent(item=sender.model_copy(update={"widget": updated_widget}))
         yield ThreadItemDoneEvent(
             item=AssistantMessageItem(
                 thread_id=thread.id,
@@ -158,7 +164,7 @@ class MetroMapServer(ChatKitServer[RequestContext]):
 
         yield ClientEffectEvent(
             name="location_select_mode",
-            data={"lineId": line_id},
+            data={"threadId": thread.id, "lineId": line_id},
         )
 
     async def _maybe_update_thread_title(

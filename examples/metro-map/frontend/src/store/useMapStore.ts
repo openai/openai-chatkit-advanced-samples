@@ -28,7 +28,11 @@ type MapState = {
 
 export const useMapStore = create<MapState>((set, get) => ({
   map: null,
-  setMap: (map) => set({ map }),
+  setMap: (map) => {
+    // Stations can only be added. Ignore older responses that arrive late.
+    if (map && map.stations.length < (get().map?.stations.length ?? 0)) return;
+    set({ map });
+  },
   reactFlow: null,
   setReactFlow: (instance) => set({ reactFlow: instance }),
   fitView: () => {
