@@ -7,8 +7,8 @@ import { useNavigate, useParams } from "react-router-dom";
 import "./NewsroomPanel.css";
 
 import {
-  Article,
-  ArticleMetadata,
+  type Article,
+  type ArticleMetadata,
   fetchArticle,
   fetchArticles,
   formatArticleDate,
@@ -41,7 +41,7 @@ const markdownComponents: Components = {
   strong: (props) => <strong {...props} className="font-semibold" />,
   em: (props) => <em {...props} className="italic text-slate-600 dark:text-slate-200" />,
   img: (props) => (
-    <img {...props} className="mb-4 w-full border border-slate-200 object-cover dark:border-slate-700" />
+    <img {...props} alt={props.alt ?? ""} className="mb-4 w-full border border-slate-200 object-cover dark:border-slate-700" />
   ),
 };
 

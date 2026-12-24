@@ -1,4 +1,4 @@
-import { Entity, Widgets } from "@openai/chatkit";
+import type { Entity, Widgets } from "@openai/chatkit";
 
 import { ARTICLES_API_URL } from "./config";
 

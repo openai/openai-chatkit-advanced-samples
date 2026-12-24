@@ -67,7 +67,7 @@ uv run --locked python -m unittest discover -s ../../../tests -v
 uv run --locked python -m unittest discover -s tests -v
 ```
 
-Run the frontend checks from the same sample’s `frontend` directory.
+Run the frontend checks from the same sample’s `frontend` directory. The lint command runs [Biome](biome.json) with React and type-aware rules. The type check uses TypeScript 7.
 
 ```sh
 npm ci

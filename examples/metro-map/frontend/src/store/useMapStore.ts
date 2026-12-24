@@ -67,7 +67,9 @@ export const useMapStore = create<MapState>((set, get) => ({
       get().fitView();
     }
   },
-  clearLocationSelectMode: () => set({ locationSelectLineId: null }),
+  clearLocationSelectMode: () => {
+    if (get().locationSelectLineId !== null) get().setLocationSelectLineId(null);
+  },
   selectedStationId: null,
   selectedStationIds: [],
   setSelectedStationId: (stationId) =>
@@ -84,5 +86,8 @@ export const useMapStore = create<MapState>((set, get) => ({
   lockInteraction: () => set({ interactionLocked: true }),
   unlockInteraction: () => set({ interactionLocked: false }),
   interactionMode: "select",
-  setInteractionMode: (mode) => set({ interactionMode: mode }),
+  setInteractionMode: (mode) => {
+    if (mode === get().interactionMode) return;
+    set({ interactionMode: mode, selectedStationId: null, selectedStationIds: [] });
+  },
 }));

@@ -1,4 +1,4 @@
-import { StartScreenPrompt } from "@openai/chatkit";
+import type { StartScreenPrompt } from "@openai/chatkit";
 
 import type { SupportView } from "../types/support";
 

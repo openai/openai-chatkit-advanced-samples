@@ -206,11 +206,9 @@ function StationNode({ data, selected }: NodeProps<Node<StationNodeData>>) {
     [data.id, endpoints, targetLine]
   );
 
-  const dotColors = lines
-    .map((lineId) => lineColors[lineId])
-    .filter((color): color is string => Boolean(color));
-  const primaryColor = dotColors[0] ?? "#0ea5e9";
-  const isExchange = dotColors.length > 1;
+  const lineIds = lines.filter((id) => lineColors[id]);
+  const primaryColor = lineColors[lineIds[0]] ?? "#0ea5e9";
+  const isExchange = lineIds.length > 1;
 
   const handleLocationSelection = useCallback(
     (position: "start" | "end", line: Line) => {
@@ -259,14 +257,14 @@ function StationNode({ data, selected }: NodeProps<Node<StationNodeData>>) {
       >
         {isExchange ? (
           <div className="relative flex items-center justify-center">
-            {dotColors.map((color, index) => {
-              const offset = (index - (dotColors.length - 1) / 2) * 8;
+            {lineIds.map((lineId, index) => {
+              const offset = (index - (lineIds.length - 1) / 2) * 8;
               return (
                 <div
-                  key={`${name}-${color}-${index}`}
+                  key={lineId}
                   className="absolute h-4 w-4 rounded-full ring-1 ring-white dark:ring-slate-900"
                   style={{
-                    backgroundColor: color,
+                    backgroundColor: lineColors[lineId],
                     transform: `translateX(${offset}px)`,
                   }}
                 />
@@ -371,7 +369,6 @@ function buildEdges(map: MetroMap, nodes: Node[]): Edge[] {
 }
 
 export function MetroMapCanvasContents({ map }: { map: MetroMap }) {
-  const locationSelectLineId = useMapStore((state) => state.locationSelectLineId);
   const selectedStationIds = useMapStore((state) => state.selectedStationIds);
   const setSelectedStationIds = useMapStore((state) => state.setSelectedStationIds);
   const interactionLocked = useMapStore((state) => state.interactionLocked);
@@ -382,11 +379,6 @@ export function MetroMapCanvasContents({ map }: { map: MetroMap }) {
   );
   const setReactFlow = useMapStore((state) => state.setReactFlow);
   const chatkit = useAppStore((state) => state.chatkit);
-
-  // Clear selection whenever location selection mode is toggled
-  useEffect(() => {
-    setSelectedStationIds([]);
-  }, [interactionMode, locationSelectLineId, setSelectedStationIds]);
 
   useEffect(() => () => setReactFlow(null), [setReactFlow]);
 

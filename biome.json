@@ -1,0 +1,15 @@
+{
+  "files": {
+    "includes": ["**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}", "!!**/dist"]
+  },
+  "linter": {
+    "domains": { "react": "recommended", "types": "recommended" },
+    "rules": {
+      "nursery": {
+        "noFloatingPromises": "error",
+        "noMisusedPromises": "error"
+      },
+      "style": { "useComponentExportOnlyModules": "warn" }
+    }
+  }
+}
