@@ -4,7 +4,7 @@ import logging
 from datetime import datetime
 from typing import Annotated, Any, List
 
-from agents import Agent, RunContextWrapper, StopAtTools, function_tool
+from agents import Agent, ModelSettings, RunContextWrapper, StopAtTools, function_tool
 from chatkit.agents import AgentContext
 from chatkit.types import (
     AssistantMessageContent,
@@ -12,6 +12,7 @@ from chatkit.types import (
     ProgressUpdateEvent,
     ThreadItemDoneEvent,
 )
+from openai.types.shared import Reasoning
 from pydantic import BaseModel, ConfigDict, Field
 
 from ..data.event_store import EventRecord, EventStore
@@ -44,7 +45,7 @@ INSTRUCTIONS = """
     without using the `show_event_list_widget` tool.
 """
 
-MODEL = "gpt-6-luna"
+MODEL = "gpt-6.2-sol"
 
 
 class EventFinderContext(AgentContext):
@@ -171,6 +172,7 @@ class EventSummaryContext(AgentContext):
 
 event_finder_agent = Agent[EventFinderContext](
     model=MODEL,
+    model_settings=ModelSettings(reasoning=Reasoning(effort="medium"), verbosity="low"),
     name="Foxhollow Event Finder",
     instructions=INSTRUCTIONS,
     tools=[
