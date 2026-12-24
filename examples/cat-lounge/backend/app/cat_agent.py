@@ -94,20 +94,20 @@ async def _update_state(
     return await ctx.context.cats.mutate(thread_id, mutator)
 
 
+def cat_status_event(thread_id: str, state: CatState, flash: str) -> ClientEffectEvent:
+    """Tools and widget actions send the same update to the active conversation."""
+    return ClientEffectEvent(
+        name="update_cat_status",
+        data={"state": state.to_payload(thread_id), "flash": flash},
+    )
+
+
 async def _sync_status(
     ctx: RunContextWrapper[CatAgentContext],
     state: CatState,
-    flash: str | None = None,
+    flash: str,
 ) -> None:
-    await ctx.context.stream(
-        ClientEffectEvent(
-            name="update_cat_status",
-            data={
-                "state": state.to_payload(ctx.context.thread.id),
-                "flash": flash,
-            },
-        )
-    )
+    await ctx.context.stream(cat_status_event(ctx.context.thread.id, state, flash))
 
 
 async def _add_hidden_context(ctx: RunContextWrapper[CatAgentContext], content: str) -> None:

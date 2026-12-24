@@ -1,7 +1,7 @@
 import { ChatKit, useChatKit } from "@openai/chatkit-react";
 import clsx from "clsx";
 import type { Command } from "@openai/chatkit";
-import { useCallback, useLayoutEffect, useMemo, useRef } from "react";
+import { useLayoutEffect, useMemo, useRef } from "react";
 
 import {
   CHATKIT_API_DOMAIN_KEY,
@@ -10,7 +10,6 @@ import {
   STARTER_PROMPTS,
   getPlaceholder,
 } from "../lib/config";
-import type { CatStatePayload } from "../lib/cat";
 import { useAppStore } from "../store/useAppStore";
 
 export type ChatKit = ReturnType<typeof useChatKit>;
@@ -45,13 +44,9 @@ export function ChatKitPanel({
 
   // Select state
   const theme = useAppStore((state) => state.scheme);
-  const activeThread = useAppStore((state) => state.threadId);
-  const setSpeech = useAppStore((state) => state.setSpeech);
-  const setFlashMessage = useAppStore((state) => state.setFlashMessage);
   const setThreadId = useAppStore((state) => state.setThreadId);
   const cat = useAppStore((state) => state.cat);
-  const refresh = useAppStore((state) => state.refreshCat);
-  const applyUpdate = useAppStore((state) => state.applyCatUpdate);
+  const onEffect = useAppStore((state) => state.onEffect);
 
   const careCommands = useMemo<Command[]>(
     () => [
@@ -75,59 +70,6 @@ export function ChatKitPanel({
       },
     ],
     [cat.cleanliness, cat.energy, cat.happiness]
-  );
-
-  const handleWidgetAction = useCallback(
-    async (
-      action: { type: string; payload?: Record<string, unknown> },
-      widgetItem: { id: string }
-    ) => {
-      const chatkit = chatkitRef.current;
-      if (!chatkit) {
-        return;
-      }
-      // When the user clicks "Suggest more names", the client action handler simply
-      // sends a user message using a chatkit command.
-      if (action.type === "cats.more_names") {
-        await chatkit.sendUserMessage({ text: "More name suggestions, please" });
-        return;
-      }
-      // This is a more complex client action handler that:
-      // - Invokes the server action handler
-      // - Then fetches the latest post-server-action cat status
-      if (action.type === "cats.select_name") {
-        if (!activeThread) {
-          console.warn("Ignoring name selection without an active thread.");
-          return;
-        }
-        // Send the server action.
-        await chatkit.sendCustomAction(action, widgetItem.id);
-        // Then fetch the latest cat status so that we can reflect the update client-side.
-        const data = await refresh(activeThread);
-        if (data && useAppStore.getState().cat === data) {
-          setFlashMessage(`Now called ${data.name}`);
-        }
-        return;
-      }
-    },
-    [refresh, setFlashMessage, activeThread]
-  );
-
-  const handleClientEffect = useCallback(
-    ({ name, data = {} }: { name: string; data?: Record<string, unknown> }) => {
-      const catState = data.state as CatStatePayload | undefined;
-      if (!catState || catState.threadId !== useAppStore.getState().threadId) return;
-
-      if (name === "update_cat_status") {
-        applyUpdate(catState);
-        if (typeof data.flash === "string" && data.flash) {
-          setFlashMessage(data.flash);
-        }
-      } else if (name === "cat_say" && typeof data.message === "string" && data.message) {
-        setSpeech({ message: data.message });
-      }
-    },
-    [applyUpdate, setFlashMessage, setSpeech]
   );
 
   const chatkit = useChatKit({
@@ -185,9 +127,13 @@ export function ChatKitPanel({
       feedback: false,
     },
     widgets: {
-      onAction: handleWidgetAction,
+      onAction: async (action) => {
+        if (action.type === "cats.more_names") {
+          await chatkitRef.current?.sendUserMessage({ text: "More name suggestions, please" });
+        }
+      },
     },
-    onThreadChange: ({ threadId }) => setThreadId(threadId),
+    onThreadChange: ({ threadId }) => void setThreadId(threadId),
     onError: ({ error }) => {
       // ChatKit handles displaying the error to the user
       console.error("ChatKit error", error);
@@ -195,7 +141,7 @@ export function ChatKitPanel({
     onReady: () => {
       onChatKitReady?.(chatkit);
     },
-    onEffect: handleClientEffect,
+    onEffect,
   });
   useLayoutEffect(() => {
     chatkitRef.current = chatkit;

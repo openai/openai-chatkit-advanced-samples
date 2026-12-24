@@ -1,6 +1,6 @@
 """
 Defines an interactive widget that prompts the user to select a name for the cat.
-This widget wires up two client action configs.
+The server saves a selected name. The client can ask for more suggestions.
 """
 
 from __future__ import annotations

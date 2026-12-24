@@ -27,7 +27,7 @@ from chatkit.types import (
 )
 from openai.types.responses import ResponseInputContentParam
 
-from .cat_agent import CatAgentContext, cat_agent
+from .cat_agent import CatAgentContext, cat_agent, cat_status_event
 from .cat_store import CatStore
 from .memory_store import MemoryStore
 from .thread_item_converter import BasicThreadItemConverter
@@ -174,6 +174,7 @@ class CatAssistantServer(ChatKitServer[dict[str, Any]]):
             ),
             context=context,
         )
+        yield cat_status_event(thread.id, state, f"Now called {state.name}")
 
         message_item = AssistantMessageItem(
             id=self.store.generate_item_id("message", thread, context),
