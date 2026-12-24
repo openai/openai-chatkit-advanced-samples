@@ -1,4 +1,4 @@
-import { StartScreenPrompt, ToolOption } from "@openai/chatkit";
+import type { StartScreenPrompt, ToolOption } from "@openai/chatkit";
 
 export const CHATKIT_API_URL =
   import.meta.env.VITE_CHATKIT_API_URL ?? "/chatkit";

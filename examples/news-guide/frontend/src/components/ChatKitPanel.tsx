@@ -80,7 +80,7 @@ export function ChatKitPanel() {
 
   const handleEntityClick = useCallback(
     (entity: Entity) => {
-      const rawId = entity.data?.["article_id"];
+      const rawId = entity.data?.article_id;
       const articleId = typeof rawId === "string" ? rawId.trim() : "";
       if (articleId) {
         void navigate(`/article/${articleId}`);

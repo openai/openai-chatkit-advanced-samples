@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import ReactModal from "react-modal";
 import { ChevronDown } from "lucide-react";
 
@@ -16,6 +16,7 @@ export function MapPanel() {
   const setInteractionMode = useMapStore((state) => state.setInteractionMode);
   const chatkit = useAppStore((state) => state.chatkit);
 
+  const stationNameInput = useRef<HTMLInputElement>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [newStationName, setNewStationName] = useState("");
   const [chosenLineId, setSelectedLineId] = useState("");
@@ -117,6 +118,7 @@ export function MapPanel() {
 
           <ReactModal
             isOpen={isModalOpen}
+            onAfterOpen={() => stationNameInput.current?.focus()}
             onRequestClose={closeModal}
             contentLabel="Add a station"
             className="relative w-full max-w-md rounded-2xl bg-white px-5 pt-3 pb-5 shadow-2xl ring-1 ring-slate-200 outline-none dark:bg-slate-900 dark:ring-slate-700"
@@ -148,7 +150,7 @@ export function MapPanel() {
                   onChange={(event) => setNewStationName(event.target.value)}
                   className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 shadow-inner focus:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-50 dark:focus:border-sky-500 dark:focus:ring-slate-700"
                   placeholder="Solstice Point"
-                  autoFocus
+                  ref={stationNameInput}
                 />
               </label>
 

@@ -2,13 +2,12 @@ import clsx from "clsx";
 import { useCallback, useRef } from "react";
 
 import { CatStatusPanel } from "./components/CatStatusPanel";
-import { ChatKitPanel } from "./components/ChatKitPanel";
-import type { ChatKit } from "./components/ChatKitPanel";
+import { ChatKitPanel, type ChatKitHandle } from "./components/ChatKitPanel";
 import { ThemeToggle } from "./components/ThemeToggle";
 import { useAppStore } from "./store/useAppStore";
 
 export default function App() {
-  const chatkitRef = useRef<ChatKit | null>(null);
+  const chatkitRef = useRef<ChatKitHandle | null>(null);
 
   const scheme = useAppStore((state) => state.scheme);
   const handleQuickAction = useCallback(

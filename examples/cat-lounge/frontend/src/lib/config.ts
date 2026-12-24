@@ -1,4 +1,4 @@
-import { StartScreenPrompt } from "@openai/chatkit";
+import type { StartScreenPrompt } from "@openai/chatkit";
 import { DEFAULT_CAT_STATE } from "./cat";
 
 export const CHATKIT_API_URL =

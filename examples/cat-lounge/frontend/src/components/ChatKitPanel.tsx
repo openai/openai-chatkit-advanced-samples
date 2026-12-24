@@ -12,10 +12,10 @@ import {
 } from "../lib/config";
 import { useAppStore } from "../store/useAppStore";
 
-export type ChatKit = ReturnType<typeof useChatKit>;
+export type ChatKitHandle = ReturnType<typeof useChatKit>;
 
 type ChatKitPanelProps = {
-  onChatKitReady: (chatkit: ChatKit) => void;
+  onChatKitReady: (chatkit: ChatKitHandle) => void;
   className?: string;
 };
 
@@ -40,7 +40,7 @@ export function ChatKitPanel({
   onChatKitReady,
   className,
 }: ChatKitPanelProps) {
-  const chatkitRef = useRef<ReturnType<typeof useChatKit> | null>(null);
+  const chatkitRef = useRef<ChatKitHandle | null>(null);
 
   // Select state
   const theme = useAppStore((state) => state.scheme);
