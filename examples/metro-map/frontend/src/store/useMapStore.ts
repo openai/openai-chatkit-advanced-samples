@@ -35,7 +35,7 @@ export const useMapStore = create<MapState>((set, get) => ({
     const instance = get().reactFlow;
     if (!instance) return;
     void instance.fitView({
-      padding: 0.2,
+      padding: "10%",
       minZoom: 0.55,
       maxZoom: 1.4,
       duration: 800,

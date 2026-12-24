@@ -97,9 +97,9 @@ export function CustomerContextPanel({
     }
     setUploadError(null);
     try {
-      const file = await dataUrlToFile(
+      const file = await imageUrlToFile(
         destination.preview_data_url ?? destination.image_url,
-        `${destination.name}.jpg`
+        `${destination.name}.png`
       );
       if (file.size > MAX_UPLOAD_BYTES) {
         setUploadError(
@@ -232,9 +232,10 @@ export function CustomerContextPanel({
   );
 }
 
-async function dataUrlToFile(dataUrl: string, filename: string): Promise<File> {
-  const response = await fetch(dataUrl);
+async function imageUrlToFile(url: string, filename: string): Promise<File> {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error("Unable to load the destination photo.");
   const blob = await response.blob();
-  const mimeType = blob.type || "image/jpeg";
+  const mimeType = blob.type || "image/png";
   return new File([blob], filename, { type: mimeType });
 }

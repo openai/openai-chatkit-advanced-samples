@@ -2,7 +2,6 @@ import clsx from "clsx";
 import { useCallback, useEffect, useMemo, type CSSProperties, type MouseEvent } from "react";
 import {
   ReactFlow,
-  useOptionsStore,
   Background,
   Handle,
   Position,
@@ -11,6 +10,7 @@ import {
   type Edge,
   type Node,
   type NodeProps,
+  type OnNodesChange,
   type ReactFlowInstance,
 } from "@xyflow/react";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp } from "lucide-react";
@@ -380,22 +380,20 @@ export function MetroMapCanvasContents({ map }: { map: MetroMap }) {
     () => buildGraph(map, selectedStationIds),
     [map, selectedStationIds]
   );
-  const unselectNodesAndEdges = useOptionsStore((state) => state.unselectNodesAndEdges);
   const setReactFlow = useMapStore((state) => state.setReactFlow);
   const chatkit = useAppStore((state) => state.chatkit);
 
   // Clear selection whenever location selection mode is toggled
   useEffect(() => {
     setSelectedStationIds([]);
-    unselectNodesAndEdges();
-  }, [interactionMode, locationSelectLineId, setSelectedStationIds, unselectNodesAndEdges]);
+  }, [interactionMode, locationSelectLineId, setSelectedStationIds]);
 
   useEffect(() => () => setReactFlow(null), [setReactFlow]);
 
   const onInit = (instance: ReactFlowInstance) => {
     setReactFlow(instance);
     void instance.fitView({
-      padding: 0.2,
+      padding: "10%",
       minZoom: 0.55,
       maxZoom: 1.4,
     }).then(() => {
@@ -405,17 +403,18 @@ export function MetroMapCanvasContents({ map }: { map: MetroMap }) {
     });
   };
 
-  const handleSelectionChange = useCallback(
-    ({ nodes: selectedNodes = [] }: { nodes?: Node[] }) => {
-      const nextSelectedIds = selectedNodes.map((node) => node.id);
-      setSelectedStationIds(nextSelectedIds);
+  // React Flow reports selection deltas for a controlled graph, including box selection.
+  const handleNodesChange = useCallback<OnNodesChange>(
+    (changes) => {
+      if (!changes.getByType("select").length) return;
+      const selected = changes.applyTo(nodes).filter((node) => node.selected);
+      setSelectedStationIds(selected.map((node) => node.id));
     },
-    [setSelectedStationIds]
+    [nodes, setSelectedStationIds]
   );
 
   const handleNodeClick = useCallback(
     (_: MouseEvent, node: Node) => {
-      handleSelectionChange({ nodes: [node] });
       if (!chatkit) return;
 
       const stationName =
@@ -428,15 +427,14 @@ export function MetroMapCanvasContents({ map }: { map: MetroMap }) {
         .sendUserMessage({ text: `Tell me about ${stationName}` })
         .catch((error) => console.error("Failed to send station prompt.", error));
     },
-    [chatkit, handleSelectionChange, map.stations]
+    [chatkit, map.stations]
   );
 
   const handlePaneClick = useCallback(() => {
     // Clear selection when clicking empty space in select mode.
     if (interactionMode !== "select") return;
     setSelectedStationIds([]);
-    unselectNodesAndEdges();
-  }, [interactionMode, setSelectedStationIds, unselectNodesAndEdges]);
+  }, [interactionMode, setSelectedStationIds]);
 
   return (
     <div className="relative h-full w-full">
@@ -448,7 +446,7 @@ export function MetroMapCanvasContents({ map }: { map: MetroMap }) {
         edges={edges}
         nodeTypes={NODE_TYPES}
         onInit={onInit}
-        onSelectionChange={handleSelectionChange}
+        onNodesChange={handleNodesChange}
         onNodeClick={handleNodeClick}
         onPaneClick={handlePaneClick}
         fitView

@@ -138,7 +138,7 @@ export function NewsroomPanel() {
         />
       ) : (
         <ArticleDetail
-          article={selectedArticle}
+          article={selectedArticle?.id === articleId ? selectedArticle : null}
           loading={loadingArticle}
           error={articleError}
           onBack={handleClearSelection}
@@ -282,7 +282,7 @@ function ArticleDetail({ article, loading, error, onBack }: ArticleDetailProps) 
         >
           ← Back to landing
       </button>
-      {!loading && article && (
+      {!loading && (
         <div className="flex-1 overflow-y-auto px-20 py-8">
           {error ? (
             <p className="text-sm font-semibold text-rose-600 dark:text-rose-300">{error}</p>
@@ -300,7 +300,8 @@ function ArticleDetail({ article, loading, error, onBack }: ArticleDetailProps) 
                 </p>
                 <div className="w-full border border-slate-800 dark:border-slate-200">
                   <img
-                    src={`http://localhost:5172/${article.heroImage}`}
+                    src={`/${article.heroImage}`}
+                    alt=""
                     className="w-full object-cover"
                   />
                 </div>
