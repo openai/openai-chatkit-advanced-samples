@@ -11,7 +11,7 @@ import {
   type Node,
   type NodeProps,
   type OnNodesChange,
-  type ReactFlowInstance,
+  useViewportStore,
 } from "@xyflow/react";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp } from "lucide-react";
 
@@ -390,18 +390,19 @@ export function MetroMapCanvasContents({ map }: { map: MetroMap }) {
 
   useEffect(() => () => setReactFlow(null), [setReactFlow]);
 
-  const onInit = (instance: ReactFlowInstance) => {
-    setReactFlow(instance);
-    void instance.fitView({
-      padding: "10%",
-      minZoom: 0.55,
-      maxZoom: 1.4,
-    }).then(() => {
+  const instance = useMapStore((state) => state.reactFlow);
+  const width = useViewportStore((state) => state.width);
+  const height = useViewportStore((state) => state.height);
+
+  // Keep stations in view when the map and chat switch between rows and columns.
+  useEffect(() => {
+    if (!instance || !width || !height) return;
+    void instance.fitView({ padding: "10%", maxZoom: 1.4 }).then(() => {
       const viewport = instance.getViewport();
-      // Add an offset to account for the station label.
-      return instance.setViewport({ ...viewport, x: viewport.x - 30 });
+      const labelOffset = Math.min(30, width * 0.04);
+      return instance.setViewport({ ...viewport, x: viewport.x - labelOffset });
     });
-  };
+  }, [height, instance, width]);
 
   // React Flow reports selection deltas for a controlled graph, including box selection.
   const handleNodesChange = useCallback<OnNodesChange>(
@@ -445,12 +446,12 @@ export function MetroMapCanvasContents({ map }: { map: MetroMap }) {
         nodes={nodes}
         edges={edges}
         nodeTypes={NODE_TYPES}
-        onInit={onInit}
+        onInit={setReactFlow}
         onNodesChange={handleNodesChange}
         onNodeClick={handleNodeClick}
         onPaneClick={handlePaneClick}
         fitView
-        minZoom={0.4}
+        minZoom={0.2}
         maxZoom={1.6}
         snapToGrid
         snapGrid={[40, 40]}

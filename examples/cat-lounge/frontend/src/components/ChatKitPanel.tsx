@@ -148,7 +148,7 @@ export function ChatKitPanel({
   }, [chatkit]);
 
   return (
-    <div className={clsx("relative h-full w-full overflow-hidden", className)}>
+    <div className={clsx("relative min-h-80 w-full overflow-hidden", className)}>
       <ChatKit control={chatkit.control} className="block h-full w-full" />
     </div>
   );

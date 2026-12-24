@@ -13,11 +13,11 @@ function AppShell() {
   const scheme = useAppStore((state) => state.scheme);
 
   const containerClass = clsx(
-    "h-full flex min-h-screen flex-col transition-colors duration-300",
+    "md:h-full flex min-h-screen flex-col transition-colors duration-300",
     scheme === "dark" ? "bg-[#1c1c1c] text-slate-100" : "bg-slate-100 text-slate-900"
   );
   const headerBarClass = clsx(
-    "sticky top-0 z-30 w-full border-b shadow-sm",
+    "md:sticky top-0 z-30 w-full border-b shadow-sm",
     scheme === "dark"
       ? "border-slate-200 bg-[#1c1c1c] text-slate-100"
       : "border-slate-800 bg-white text-slate-900"
@@ -41,13 +41,13 @@ function AppShell() {
         </div>
       </div>
       <div className="flex flex-1 min-h-0 flex-col md:flex-row">
-        <div className="flex basis-full min-h-[320px] flex-col border-b border-slate-800 bg-white dark:border-slate-200 dark:bg-[#1c1c1c] md:basis-[32%] md:min-h-0 md:border-b-0 md:border-r">
+        <div className="flex max-md:h-[55dvh] min-h-[320px] flex-col border-b border-slate-800 bg-white dark:border-slate-200 dark:bg-[#1c1c1c] md:basis-[32%] md:min-h-0 md:border-b-0 md:border-r">
           <ChatKitPanel
             className="flex-1"
             onChatKitReady={(chatkit) => (chatkitRef.current = chatkit)}
           />
         </div>
-        <div className="flex flex-1 min-h-0 bg-white dark:bg-[#1c1c1c]">
+        <div className="flex max-md:h-[max(24rem,85dvh)] md:flex-1 min-h-0 bg-white dark:bg-[#1c1c1c]">
           <Outlet />
         </div>
       </div>

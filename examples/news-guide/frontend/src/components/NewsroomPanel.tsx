@@ -200,10 +200,11 @@ function FeaturedArticleCard({ article, onSelect }: ArticleCardProps) {
     <button
       type="button"
       onClick={() => onSelect(article.id)}
-      className="group flex w-full flex-col gap-0 overflow-hidden border border-slate-800 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 dark:border-slate-300 dark:hover:border-slate-200 dark:focus-visible:outline-slate-100 md:flex-row md:items-stretch md:min-h-[20rem]"
+      className="group flex w-full max-md:shrink-0 flex-col gap-0 overflow-hidden border border-slate-800 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 dark:border-slate-300 dark:hover:border-slate-200 dark:focus-visible:outline-slate-100 md:flex-row md:items-stretch md:min-h-[20rem]"
     >
       <img
         src={article.heroImage}
+        alt=""
         className="h-64 w-full object-cover md:h-auto md:w-1/2 md:self-stretch"
       />
       <div className="flex flex-1 flex-col gap-3 px-6 pb-6 pt-6 md:p-6">
@@ -283,16 +284,16 @@ function ArticleDetail({ article, loading, error, onBack }: ArticleDetailProps) 
           ← Back to landing
       </button>
       {!loading && (
-        <div className="flex-1 overflow-y-auto px-20 py-8">
+        <div className="flex-1 overflow-y-auto px-5 pb-8 pt-14 md:px-20 md:pt-8">
           {error ? (
             <p className="text-sm font-semibold text-rose-600 dark:text-rose-300">{error}</p>
           ) : article ? (
             <div>
-              <div className="flex flex-col gap-5 items-center justify-center text-center w-[70%] mx-auto">
+              <div className="flex flex-col gap-5 items-center justify-center text-center md:w-[70%] mx-auto">
                 <p className="text-xs font-semibold uppercase tracking-[0.3em] text-slate-500 dark:text-slate-400">
                   {formatArticleDate(article.date)}
                 </p>
-                <h3 className="mt-3 text-4xl font-semibold text-slate-900 dark:text-white">
+                <h3 className="mt-3 text-2xl md:text-4xl font-semibold text-slate-900 dark:text-white">
                   {article.title}
                 </h3>
                 <p className="mt-2 text-sm font-semibold text-slate-600 dark:text-slate-300">
