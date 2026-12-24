@@ -229,8 +229,8 @@ class CustomerSupportServer(ChatKitServer[dict[str, Any]]):
             thread.id,
             flight_number=_generate_flight_number(payload.leg),
             date=payload.request.depart_date,
-            origin=payload.request.normalized_origin(),
-            destination=payload.request.normalized_destination(),
+            origin=payload.request.origin,
+            destination=payload.request.destination,
             depart_time=selected.dep_time,
             arrival_time=selected.arr_time,
             status="Scheduled",
@@ -254,8 +254,8 @@ class CustomerSupportServer(ChatKitServer[dict[str, Any]]):
 
         if payload.leg == "outbound":
             return_request = FlightSearchRequest(
-                origin=payload.request.normalized_destination(),
-                destination=payload.request.normalized_origin(),
+                origin=payload.request.destination,
+                destination=payload.request.origin,
                 depart_date=payload.request.return_date,
                 return_date=payload.request.depart_date,
                 cabin=payload.request.cabin,

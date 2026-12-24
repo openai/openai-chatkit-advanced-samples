@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from datetime import datetime
+import re
+from datetime import date
 from typing import Literal
 
 from chatkit.actions import Action
@@ -22,11 +23,23 @@ class FlightSearchRequest(BaseModel):
     return_date: str
     cabin: str
 
-    def normalized_origin(self) -> str:
-        return _sanitize_airport_code(self.origin)
-
-    def normalized_destination(self) -> str:
-        return _sanitize_airport_code(self.destination)
+    def search_error(self) -> str | None:
+        """Check a new search before the return picker swaps the two dates."""
+        if not all(re.fullmatch("[A-Z]{3}", code) for code in (self.origin, self.destination)):
+            return "Please provide a three-letter airport code for each airport."
+        if self.origin == self.destination:
+            return "Which two different airports would you like to fly between?"
+        date_error = "Please provide valid departure and return dates in YYYY-MM-DD format."
+        try:
+            departure = date.fromisoformat(self.depart_date)
+            returning = date.fromisoformat(self.return_date)
+        except ValueError:
+            return date_error
+        if departure.isoformat() != self.depart_date or returning.isoformat() != self.return_date:
+            return date_error
+        if returning < departure:
+            return "Please choose a return date on or after your departure."
+        return None
 
 
 class FlightOption(BaseModel):
@@ -56,35 +69,19 @@ FlightSelectAction = Action[Literal["flight.select"], FlightSelectPayload]
 flight_options_template = WidgetTemplate.from_file("flight_options.widget")
 
 
-def _sanitize_airport_code(raw: str) -> str:
-    code = raw.strip().upper()
-    if len(code) == 3 and code.isalpha():
-        return code
-    return code[:3]
-
-
-def _format_date_label(raw_date: str) -> str:
-    """Convert YYYY-MM-DD into a friendly label, otherwise return the input."""
-
-    try:
-        parsed = datetime.fromisoformat(raw_date)
-        return f"{parsed.strftime('%a, %b ')}{parsed.day}"
-    except Exception:
-        return raw_date
-
-
 def generate_flight_options(
     request: FlightSearchRequest,
 ) -> list[FlightOption]:
     """Return a small set of plausible flight options for the widget."""
 
-    date_label = _format_date_label(request.depart_date)
+    departure = date.fromisoformat(request.depart_date)
+    date_label = f"{departure.strftime('%a, %b ')}{departure.day}"
     cabin_label = request.cabin.title()
     return [
         FlightOption(
             id="flight-morning",
-            from_airport=request.normalized_origin(),
-            to_airport=request.normalized_destination(),
+            from_airport=request.origin,
+            to_airport=request.destination,
             dep_time="08:10",
             arr_time="16:40",
             date_label=date_label,
@@ -92,8 +89,8 @@ def generate_flight_options(
         ),
         FlightOption(
             id="flight-midday",
-            from_airport=request.normalized_origin(),
-            to_airport=request.normalized_destination(),
+            from_airport=request.origin,
+            to_airport=request.destination,
             dep_time="12:35",
             arr_time="21:05",
             date_label=date_label,
@@ -101,8 +98,8 @@ def generate_flight_options(
         ),
         FlightOption(
             id="flight-late",
-            from_airport=request.normalized_origin(),
-            to_airport=request.normalized_destination(),
+            from_airport=request.origin,
+            to_airport=request.destination,
             dep_time="21:55",
             arr_time="06:20 (+1)",
             date_label=date_label,
