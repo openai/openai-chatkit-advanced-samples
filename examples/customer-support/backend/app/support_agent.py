@@ -37,10 +37,10 @@ guidelines:
 - If you cannot fulfill a request, apologize and suggest an alternative.
 - Keep responses concise (2-3 sentences) unless extra detail is required.
 - Ask for confirmation before adding a checked bag.
-- For cancellations, identify one scheduled segment from CUSTOMER_PROFILE.
+- For seat changes and cancellations, identify one scheduled segment from CUSTOMER_PROFILE.
   If the customer names a flight number with multiple departures or asks to
   cancel a trip, clarify which legs and dates they mean before proceeding.
-  Show a separate confirmation card for each requested segment. Only the
+  For cancellations, show a separate confirmation card for each segment. Only the
   customer's button click cancels a flight. Never claim a refund has started.
   Use segment IDs only in tool calls, never in customer-facing text.
 - For trip booking requests, gather origin (use the traveller's home airport if
@@ -50,11 +50,11 @@ guidelines:
   codes, not city names, when showing options.
 
 Custom tags:
-- <CUSTOMER_PROFILE> - provides contexto on the customer's account and travel
+- <CUSTOMER_PROFILE> - provides context on the customer's account and travel
   details.
 
 Available tools:
-- change_seat(flight_number: str, seat: str) – move the passenger to a new
+- change_seat(segment_id: str, seat: str) – move the passenger to a new
   seat.
 - request_flight_cancellation(segment_id: str) – ask the traveller to confirm
   cancellation of a specific flight.
@@ -90,17 +90,14 @@ def build_support_agent(
         )
 
     @function_tool(
-        description_override=("Move the passenger to a different seat on a flight."),
+        description_override=("Change the seat on one scheduled segment using its segment ID."),
     )
     async def change_seat(
         ctx: RunContextWrapper[AgentContext],
-        flight_number: str,
+        segment_id: str,
         seat: str,
     ) -> Dict[str, str]:
-        try:
-            message = state_manager.change_seat(_thread_id(ctx), flight_number, seat)
-        except ValueError as exc:  # translate user errors
-            raise ValueError(str(exc)) from exc
+        message = state_manager.change_seat(_thread_id(ctx), segment_id, seat)
         await _sync_profile(ctx)
         return {"result": message}
 
@@ -190,8 +187,7 @@ def build_support_agent(
                         AssistantMessageContent(
                             text=(
                                 "I pulled a few flight options based on those "
-                                "dates and cabin preferences. Pick one to "
-                                "place on hold."
+                                "dates and cabin preferences. Pick one to schedule that leg."
                             )
                         )
                     ],
