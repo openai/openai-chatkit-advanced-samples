@@ -8,7 +8,7 @@ type DestinationIdeasShelfProps = {
   destinations: BookingDestinationCard[];
   uploadError: string | null;
   onAttachDestination: (destination: BookingDestinationCard) => Promise<void>;
-  fileInputRef: RefObject<HTMLInputElement>;
+  fileInputRef: RefObject<HTMLInputElement | null>;
 };
 
 export function DestinationIdeasShelf({
@@ -45,7 +45,7 @@ export function DestinationIdeasShelf({
           <button
             key={destination.id}
             type="button"
-            onClick={() => onAttachDestination(destination)}
+            onClick={() => void onAttachDestination(destination)}
             className="flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white text-left shadow-sm transition hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-900"
           >
             <div

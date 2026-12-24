@@ -1,6 +1,6 @@
 import clsx from "clsx";
 import { useRef } from "react";
-import { Link, Outlet, Route, Routes } from "react-router-dom";
+import { Outlet, Route, Routes } from "react-router-dom";
 
 import { ChatKitPanel } from "./components/ChatKitPanel";
 import type { ChatKit } from "./components/ChatKitPanel";

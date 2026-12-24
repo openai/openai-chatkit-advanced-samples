@@ -1,6 +1,6 @@
-import tokyoImageDataUrl from "../assets/tokyo.png?inline";
-import santoriniImageDataUrl from "../assets/santorini.png?inline";
-import parisImageDataUrl from "../assets/paris.png?inline";
+import tokyoImageUrl from "../assets/tokyo.png";
+import santoriniImageUrl from "../assets/santorini.png";
+import parisImageUrl from "../assets/paris.png";
 import type { BookingDestinationCard } from "../types/support";
 
 export const DEFAULT_DESTINATIONS: BookingDestinationCard[] = [
@@ -12,8 +12,7 @@ export const DEFAULT_DESTINATIONS: BookingDestinationCard[] = [
       "Jordan keeps pinning midnight art residencies around Omotesandō and ramen crawls for inspo.",
     airport: "HND",
     season: "Spring bloom · April",
-    image_url: tokyoImageDataUrl,
-    preview_data_url: tokyoImageDataUrl,
+    image_url: tokyoImageUrl,
     accent: "#fb7185",
   },
   {
@@ -24,8 +23,7 @@ export const DEFAULT_DESTINATIONS: BookingDestinationCard[] = [
       "Matches the loyalty offer Jordan saved for Mediterranean design tours with sea-view suites.",
     airport: "JTR",
     season: "Shoulder summer · September",
-    image_url: santoriniImageDataUrl,
-    preview_data_url: santoriniImageDataUrl,
+    image_url: santoriniImageUrl,
     accent: "#0ea5e9",
   },
   {
@@ -36,8 +34,7 @@ export const DEFAULT_DESTINATIONS: BookingDestinationCard[] = [
       "Their concierge dossier includes couture previews and jazz picnics leading into Bastille week.",
     airport: "CDG",
     season: "Early summer · June",
-    image_url: parisImageDataUrl,
-    preview_data_url: parisImageDataUrl,
+    image_url: parisImageUrl,
     accent: "#facc15",
   },
 ];

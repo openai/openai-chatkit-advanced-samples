@@ -5,7 +5,7 @@ Foxhollow Dispatch newsroom assistant showcasing retrieval-heavy ChatKit flows a
 ## Quickstart
 
 1. Export `OPENAI_API_KEY` (and `VITE_CHATKIT_API_DOMAIN_KEY=domain_pk_local_dev` for local).
-2. From the repo root run `npm run news-guide` (or `cd examples/news-guide && npm install && npm run start`).
+2. From the repo root run `npm run news-guide` (or `cd examples/news-guide && npm ci && npm run start`).
 3. Go to: http://localhost:5172
 
 ## Example prompts

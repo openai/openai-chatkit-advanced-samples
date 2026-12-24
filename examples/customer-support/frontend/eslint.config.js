@@ -6,6 +6,7 @@ import tseslint from "@typescript-eslint/eslint-plugin";
 import tsParser from "@typescript-eslint/parser";
 
 export default [
+  { ignores: ["dist/**"] },
   js.configs.recommended,
   {
     files: ["**/*.{ts,tsx}", "*.{ts,tsx}"],
@@ -28,6 +29,7 @@ export default [
       "react-refresh": reactRefresh,
     },
     rules: {
+      ...tseslint.configs["eslint-recommended"].overrides[0].rules,
       ...tseslint.configs["recommended-type-checked"].rules,
       ...reactHooks.configs.recommended.rules,
       "react-refresh/only-export-components": ["warn", { allowConstantExport: true }],

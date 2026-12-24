@@ -1,4 +1,4 @@
-import { ChatKit, HeaderIcon, HeaderOption, StartScreenPrompt, useChatKit, type Entity } from "@openai/chatkit-react";
+import { ChatKit, type HeaderOption, useChatKit, type Entity } from "@openai/chatkit-react";
 import clsx from "clsx";
 import { useCallback, useMemo } from "react";
 
@@ -88,18 +88,18 @@ export function ChatKitPanel({
   }, [currentMap]);
 
   const searchStations = useCallback(
-    async (query: string) => {
-      if (!stationEntities.length) return [];
+    (query: string) => {
+      if (!stationEntities.length) return Promise.resolve([]);
       const normalized = query.trim().toLowerCase();
-      if (!normalized) return stationEntities;
-      return stationEntities.filter((entity) => {
+      if (!normalized) return Promise.resolve(stationEntities);
+      return Promise.resolve(stationEntities.filter((entity) => {
         const lineNames = entity.data?.line_names?.toLowerCase() ?? "";
         return (
           entity.title.toLowerCase().includes(normalized) ||
           entity.id.toLowerCase().includes(normalized) ||
           lineNames.includes(normalized)
         );
-      });
+      }));
     },
     [stationEntities]
   );
@@ -123,12 +123,13 @@ export function ChatKitPanel({
       if (name === "get_selected_stations") {
         return { stationIds: selectedStationIds };
       }
+      throw new Error(`Unknown client tool: ${name}`);
     },
-    [clearLocationSelectMode, focusStation, selectedStationIds, setMap]
+    [selectedStationIds]
   );
 
   const handleClientEffect = useCallback(
-    ({name, data}: { name: string; data: Record<string, unknown> }) => {
+    ({ name, data = {} }: { name: string; data?: Record<string, unknown> }) => {
       if (name === "location_select_mode") {
         const lineId = data.lineId as string | undefined;
         if (lineId) {
@@ -212,7 +213,7 @@ export function ChatKitPanel({
   });
 
   return (
-    <div className="flex-1 relative h-full w-full overflow-hidden py-1 pr-1">
+    <div className={clsx("flex-1 relative h-full w-full overflow-hidden py-1 pr-1", className)}>
       <ChatKit control={chatkit.control} className="block h-full w-full" />
     </div>
   );

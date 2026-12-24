@@ -1,7 +1,7 @@
 import type { Components } from "react-markdown";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
 import "./NewsroomPanel.css";
@@ -95,19 +95,13 @@ export function NewsroomPanel() {
   }, []);
 
   useEffect(() => {
-    if (!articleId) {
-      setSelectedArticle(null);
-      setArticleError(null);
-      setLoadingArticle(false);
-      return;
-    }
-
+    if (!articleId) return;
     let cancelled = false;
-    async function loadArticle() {
+    async function loadArticle(id: string) {
       try {
         setLoadingArticle(true);
         setArticleError(null);
-        const data = await fetchArticle(articleId);
+        const data = await fetchArticle(id);
         if (!cancelled) {
           setSelectedArticle(data);
         }
@@ -122,21 +116,14 @@ export function NewsroomPanel() {
         }
       }
     }
-    void loadArticle();
+    void loadArticle(articleId);
     return () => {
       cancelled = true;
     };
   }, [articleId]);
 
-  const lastUpdated = useMemo(() => {
-    if (!articles.length) {
-      return null;
-    }
-    return formatArticleDate(articles[0].date);
-  }, [articles]);
-
-  const handleSelectArticle = (id: string) => navigate(`/article/${id}`);
-  const handleClearSelection = () => navigate("/");
+  const handleSelectArticle = (id: string) => void navigate(`/article/${id}`);
+  const handleClearSelection = () => void navigate("/");
 
   const showLanding = !articleId;
 
@@ -147,12 +134,11 @@ export function NewsroomPanel() {
           articles={articles}
           loading={loadingList}
           error={listError}
-          lastUpdated={lastUpdated}
           onSelect={handleSelectArticle}
         />
       ) : (
         <ArticleDetail
-          article={selectedArticle}
+          article={selectedArticle?.id === articleId ? selectedArticle : null}
           loading={loadingArticle}
           error={articleError}
           onBack={handleClearSelection}
@@ -166,11 +152,10 @@ type LandingGridProps = {
   articles: ArticleMetadata[];
   loading: boolean;
   error: string | null;
-  lastUpdated: string | null;
   onSelect: (id: string) => void;
 };
 
-function LandingGrid({ articles, loading, error, lastUpdated, onSelect }: LandingGridProps) {
+function LandingGrid({ articles, loading, error, onSelect }: LandingGridProps) {
   let content: ReactNode;
 
   if (loading) {
@@ -297,7 +282,7 @@ function ArticleDetail({ article, loading, error, onBack }: ArticleDetailProps) 
         >
           ← Back to landing
       </button>
-      {!loading && article && (
+      {!loading && (
         <div className="flex-1 overflow-y-auto px-20 py-8">
           {error ? (
             <p className="text-sm font-semibold text-rose-600 dark:text-rose-300">{error}</p>
@@ -315,7 +300,8 @@ function ArticleDetail({ article, loading, error, onBack }: ArticleDetailProps) 
                 </p>
                 <div className="w-full border border-slate-800 dark:border-slate-200">
                   <img
-                    src={`http://localhost:5172/${article.heroImage}`}
+                    src={`/${article.heroImage}`}
+                    alt=""
                     className="w-full object-cover"
                   />
                 </div>
@@ -330,9 +316,11 @@ function ArticleDetail({ article, loading, error, onBack }: ArticleDetailProps) 
                   })}
                 </div>
               </div>
-              <ReactMarkdown className="mt-6" remarkPlugins={[remarkGfm]} components={markdownComponents}>
-                {article.content}
-              </ReactMarkdown>
+              <div className="mt-6">
+                <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
+                  {article.content}
+                </ReactMarkdown>
+              </div>
             </div>
           ) : (
             <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">

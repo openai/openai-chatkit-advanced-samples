@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { SUPPORT_CUSTOMER_URL } from "../lib/config";
 
@@ -53,49 +53,56 @@ type CustomerResponse = {
   customer: CustomerProfile;
 };
 
-export function useCustomerContext(threadId: string | null) {
-  const [profile, setProfile] = useState<CustomerProfile | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+async function loadProfile(threadId: string | null, signal: AbortSignal) {
+  const url = threadId
+    ? `${SUPPORT_CUSTOMER_URL}?thread_id=${encodeURIComponent(threadId)}`
+    : SUPPORT_CUSTOMER_URL;
+  const response = await fetch(url, { headers: { Accept: "application/json" }, signal });
+  if (!response.ok) {
+    throw new Error(`Failed to load customer context (${response.status})`);
+  }
+  const payload = (await response.json()) as CustomerResponse;
+  return payload.customer;
+}
 
-  const fetchProfile = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const url = threadId
-        ? `${SUPPORT_CUSTOMER_URL}?thread_id=${encodeURIComponent(threadId)}`
-        : SUPPORT_CUSTOMER_URL;
-      const response = await fetch(url, {
-        headers: { Accept: "application/json" },
+export function useCustomerContext(threadId: string | null) {
+  const [result, setResult] = useState<{
+    threadId: string | null;
+    profile: CustomerProfile | null;
+    error: string | null;
+  } | null>(null);
+  const currentRequest = useRef<AbortController | null>(null);
+
+  const fetchProfile = useCallback(() => {
+    currentRequest.current?.abort();
+    const controller = new AbortController();
+    currentRequest.current = controller;
+    return loadProfile(threadId, controller.signal)
+      .then((profile) => {
+        if (!controller.signal.aborted) setResult({ threadId, profile, error: null });
+      })
+      .catch((err: unknown) => {
+        if (controller.signal.aborted) return;
+        const error = err instanceof Error ? err.message : String(err);
+        setResult({ threadId, profile: null, error });
       });
-      if (!response.ok) {
-        throw new Error(`Failed to load customer context (${response.status})`);
-      }
-      const payload = (await response.json()) as CustomerResponse;
-      setProfile(payload.customer);
-    } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      setError(message);
-      setProfile(null);
-    } finally {
-      setLoading(false);
-    }
   }, [threadId]);
 
   useEffect(() => {
     void fetchProfile();
+    return () => currentRequest.current?.abort();
   }, [fetchProfile]);
 
-  const applyProfileUpdate = useCallback((nextProfile: CustomerProfile) => {
-    setProfile(nextProfile);
-    setLoading(false);
-    setError(null);
-  }, []);
+  const applyProfileUpdate = useCallback((profile: CustomerProfile) => {
+    currentRequest.current?.abort();
+    setResult({ threadId, profile, error: null });
+  }, [threadId]);
 
+  const current = result?.threadId === threadId ? result : null;
   return {
-    profile,
-    loading,
-    error,
+    profile: current?.profile ?? null,
+    loading: !current,
+    error: current?.error ?? null,
     refresh: fetchProfile,
     setProfile: applyProfileUpdate,
   };

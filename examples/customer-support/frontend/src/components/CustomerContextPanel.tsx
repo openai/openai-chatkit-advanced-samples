@@ -1,4 +1,3 @@
-import type { Attachment } from "@openai/chatkit";
 import { Mail, Phone } from "lucide-react";
 import clsx from "clsx";
 import { useRef, useState } from "react";
@@ -9,7 +8,6 @@ import type { BookingDestinationCard, SupportView } from "../types/support";
 import type { ChatKitInstance } from "./ChatKitPanel";
 import { DEFAULT_DESTINATIONS } from "../lib/destinations";
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_SIZE_MB } from "../lib/uploads";
-import { SUPPORT_CHATKIT_API_URL } from "../lib/config";
 import { DestinationIdeasShelf } from "./customer-context/DestinationIdeasShelf";
 import { LoyaltyView } from "./customer-context/LoyaltyView";
 import { TripsView } from "./customer-context/TripsView";
@@ -99,9 +97,9 @@ export function CustomerContextPanel({
     }
     setUploadError(null);
     try {
-      const file = await dataUrlToFile(
+      const file = await imageUrlToFile(
         destination.preview_data_url ?? destination.image_url,
-        `${destination.name}.jpg`
+        `${destination.name}.png`
       );
       if (file.size > MAX_UPLOAD_BYTES) {
         setUploadError(
@@ -221,12 +219,12 @@ export function CustomerContextPanel({
         accept="image/*"
         ref={fileInputRef}
         className="sr-only"
-        onChange={async (event) => {
+        onChange={(event) => {
           const file = event.target.files?.[0];
           if (!file) {
             return;
           }
-          await handleCustomUpload(file);
+          void handleCustomUpload(file);
           event.target.value = "";
         }}
       />
@@ -234,9 +232,10 @@ export function CustomerContextPanel({
   );
 }
 
-async function dataUrlToFile(dataUrl: string, filename: string): Promise<File> {
-  const response = await fetch(dataUrl);
+async function imageUrlToFile(url: string, filename: string): Promise<File> {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error("Unable to load the destination photo.");
   const blob = await response.blob();
-  const mimeType = blob.type || "image/jpeg";
+  const mimeType = blob.type || "image/png";
   return new File([blob], filename, { type: mimeType });
 }
