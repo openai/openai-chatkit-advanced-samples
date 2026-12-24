@@ -303,14 +303,16 @@ class CustomerSupportServer(ChatKitServer[dict[str, Any]]):
     async def respond(
         self,
         thread: ThreadMetadata,
-        user_message: UserMessageItem | None,
+        input_user_message: UserMessageItem | None,
         context: dict[str, Any],
     ) -> AsyncIterator[ThreadStreamEvent]:
         title_task: asyncio.Task[None] | None = None
-        if user_message is not None and thread.title is None:
+        if input_user_message is not None and thread.title is None:
             # Start title generation alongside the first assistant reply so it
             # does not delay streaming.
-            title_task = asyncio.create_task(self._maybe_update_thread_title(thread, user_message))
+            title_task = asyncio.create_task(
+                self._maybe_update_thread_title(thread, input_user_message)
+            )
 
         items_page = await self.store.load_thread_items(
             thread.id,

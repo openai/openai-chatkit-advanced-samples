@@ -57,11 +57,11 @@ class MetroMapServer(ChatKitServer[RequestContext]):
     async def respond(
         self,
         thread: ThreadMetadata,
-        item: UserMessageItem | None,
+        input_user_message: UserMessageItem | None,
         context: RequestContext,
     ) -> AsyncIterator[ThreadStreamEvent]:
         updating_thread_title = asyncio.create_task(
-            self._maybe_update_thread_title(thread, item, context)
+            self._maybe_update_thread_title(thread, input_user_message, context)
         )
 
         items_page = await self.store.load_thread_items(

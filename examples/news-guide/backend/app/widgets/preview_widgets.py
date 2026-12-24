@@ -1,6 +1,6 @@
 from typing import Any
 
-from chatkit.widgets import BasicRoot, WidgetTemplate
+from chatkit.widgets import DynamicWidgetRoot, WidgetTemplate
 
 from ..data.article_store import ArticleMetadata
 
@@ -48,7 +48,7 @@ article_preview_widget_template = WidgetTemplate.from_file("article_preview.widg
 author_preview_widget_template = WidgetTemplate.from_file("author_preview.widget")
 
 
-def build_article_preview_widget(article: ArticleMetadata) -> BasicRoot:
+def build_article_preview_widget(article: ArticleMetadata) -> DynamicWidgetRoot:
     payload = {
         "id": article.id,
         "title": article.title,
@@ -56,7 +56,7 @@ def build_article_preview_widget(article: ArticleMetadata) -> BasicRoot:
         "heroImageUrl": article.heroImageUrl,
         "date": article.date.strftime("%b %d, %Y"),
     }
-    return article_preview_widget_template.build_basic(payload)
+    return article_preview_widget_template.build(payload)
 
 
 def _profile_for_author(author_slug: str) -> dict[str, str]:
@@ -67,7 +67,7 @@ def build_author_preview_widget(
     author_name: str,
     author_slug: str,
     article_count: int,
-) -> BasicRoot:
+) -> DynamicWidgetRoot:
     profile = _profile_for_author(author_slug)
     payload: dict[str, Any] = {
         "slug": author_slug,
@@ -76,4 +76,4 @@ def build_author_preview_widget(
         "bio": profile["bio"],
         "articleCount": article_count,
     }
-    return author_preview_widget_template.build_basic(payload)
+    return author_preview_widget_template.build(payload)

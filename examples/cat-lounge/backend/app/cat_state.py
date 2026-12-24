@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
-from datetime import datetime
+from datetime import UTC, datetime
 from random import choice
 from typing import Any
 
@@ -30,10 +30,10 @@ class CatState:
     age: int = 2
     color_pattern: str | None = None
     description: str | None = None
-    updated_at: datetime = field(default_factory=datetime.utcnow)
+    updated_at: datetime = field(default_factory=lambda: datetime.now(UTC))
 
     def touch(self) -> None:
-        self.updated_at = datetime.now()
+        self.updated_at = datetime.now(UTC)
 
     def feed(self, amount: int = 3) -> None:
         self.energy = _clamp(self.energy + amount)

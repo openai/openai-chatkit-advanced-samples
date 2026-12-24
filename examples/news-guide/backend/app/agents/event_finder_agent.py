@@ -16,8 +16,6 @@ from openai.types.shared import Reasoning
 from pydantic import BaseModel, ConfigDict, Field
 
 from ..data.event_store import EventRecord, EventStore
-from ..memory_store import MemoryStore
-from ..request_context import RequestContext
 from ..widgets.event_list_widget import build_event_list_widget
 
 logging.basicConfig(level=logging.INFO)
@@ -163,13 +161,6 @@ async def show_event_list_widget(
 def _events_to_json(events: List[EventRecord]) -> List[dict[str, Any]]:
     """Convert EventRecord models to JSON-safe dicts for tool responses."""
     return [event.model_dump(mode="json", by_alias=True) for event in events]
-
-
-class EventSummaryContext(AgentContext):
-    model_config = ConfigDict(arbitrary_types_allowed=True)
-    store: Annotated[MemoryStore, Field(exclude=True)]
-    events: Annotated[EventStore, Field(exclude=True)]
-    request_context: Annotated[RequestContext, Field(exclude=True, default_factory=RequestContext)]
 
 
 event_finder_agent = Agent[EventFinderContext](
