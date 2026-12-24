@@ -1,6 +1,6 @@
 """
 Simple in-memory store compatible with the ChatKit Store interface.
-A production app would implement this using a persistant database.
+A production app would implement this using a persistent database.
 """
 
 from __future__ import annotations
@@ -30,17 +30,13 @@ class MemoryStore(Store[RequestContext]):
         self, limit: int, after: str | None, order: str, context: RequestContext
     ) -> Page[ThreadMetadata]:
         threads = list(self.threads.values())
-        return self._paginate(
-            threads, after, limit, order, sort_key=lambda t: t.created_at, cursor_key=lambda t: t.id
-        )
+        return self._paginate(threads, after, limit, order)
 
     async def load_thread_items(
         self, thread_id: str, after: str | None, limit: int, order: str, context: RequestContext
     ) -> Page[ThreadItem]:
         items = self.items.get(thread_id, [])
-        return self._paginate(
-            items, after, limit, order, sort_key=lambda i: i.created_at, cursor_key=lambda i: i.id
-        )
+        return self._paginate(items, after, limit, order)
 
     async def add_thread_item(
         self, thread_id: str, item: ThreadItem, context: RequestContext
@@ -72,19 +68,19 @@ class MemoryStore(Store[RequestContext]):
             item for item in self.items.get(thread_id, []) if item.id != item_id
         ]
 
-    def _paginate(
-        self, rows: list, after: str | None, limit: int, order: str, sort_key, cursor_key
-    ):
-        sorted_rows = sorted(rows, key=sort_key, reverse=order == "desc")
+    def _paginate(self, rows: list, after: str | None, limit: int, order: str):
+        sorted_rows = sorted(
+            rows, key=lambda row: row.created_at.timestamp(), reverse=order == "desc"
+        )
         start = 0
         if after:
             for idx, row in enumerate(sorted_rows):
-                if cursor_key(row) == after:
+                if row.id == after:
                     start = idx + 1
                     break
         data = sorted_rows[start : start + limit]
         has_more = start + limit < len(sorted_rows)
-        next_after = cursor_key(data[-1]) if has_more and data else None
+        next_after = data[-1].id if has_more and data else None
         return Page(data=data, has_more=has_more, after=next_after)
 
     # Attachments are not implemented in the quickstart store

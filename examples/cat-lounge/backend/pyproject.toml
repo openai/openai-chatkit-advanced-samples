@@ -1,8 +1,7 @@
 [project]
 name = "chatkit-backend"
 version = "0.1.0"
-description = "FastAPI backend service for ChatKit boilerplate"
-readme = "README.md"
+description = "ChatKit backend for Cat Lounge"
 requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.168.4",
@@ -14,10 +13,10 @@ dependencies = [
     "jinja2>=3.1.6",
 ]
 
-[project.optional-dependencies]
+[dependency-groups]
 dev = [
     "ruff>=0.17.8",
-    "mypy>=2.5.0",
+    "ty>=1.5.0",
 ]
 
 [build-system]

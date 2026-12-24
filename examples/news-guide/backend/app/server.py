@@ -59,10 +59,12 @@ class NewsAssistantServer(ChatKitServer[RequestContext]):
     async def respond(
         self,
         thread: ThreadMetadata,
-        item: UserMessageItem | None,
+        input_user_message: UserMessageItem | None,
         context: RequestContext,
     ) -> AsyncIterator[ThreadStreamEvent]:
-        updating_thread_title = asyncio.create_task(self._maybe_update_thread_title(thread, item))
+        updating_thread_title = asyncio.create_task(
+            self._maybe_update_thread_title(thread, input_user_message)
+        )
         items_page = await self.store.load_thread_items(
             thread.id,
             after=None,
@@ -73,7 +75,7 @@ class NewsAssistantServer(ChatKitServer[RequestContext]):
         items = list(reversed(items_page.data))
         input_items = await self.thread_item_converter.to_agent_input(items)
 
-        agent, agent_context = self._select_agent(thread, item, context)
+        agent, agent_context = self._select_agent(thread, input_user_message, context)
 
         result = Runner.run_streamed(agent, input_items, context=agent_context)
 

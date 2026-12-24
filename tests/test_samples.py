@@ -2,17 +2,34 @@
 
 import os
 import unittest
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+from chatkit.types import ThreadMetadata
 from fastapi.testclient import TestClient
 
 # Customer Support constructs a transcription client on import. Never use real credentials.
 os.environ["OPENAI_API_KEY"] = "offline-test"
 os.environ["OPENAI_AGENTS_DISABLE_TRACING"] = "1"
 
-from app.main import app  # noqa: E402
+from app.main import app
+from app.memory_store import MemoryStore
 
 SAMPLE = Path.cwd().parent.name
+
+
+class StoreTests(unittest.IsolatedAsyncioTestCase):
+    async def test_page_across_local_and_timezone_aware_timestamps(self):
+        store = MemoryStore()
+        now = datetime.now(UTC)
+        local = now.astimezone().replace(tzinfo=None)
+        await store.save_thread(ThreadMetadata(id="older", created_at=local), {})
+        await store.save_thread(
+            ThreadMetadata(id="newer", created_at=now + timedelta(minutes=1)), {}
+        )
+        first = await store.load_threads(1, None, "desc", {})
+        second = await store.load_threads(1, first.after, "desc", {})
+        self.assertEqual([first.data[0].id, second.data[0].id], ["newer", "older"])
 
 
 class SampleTests(unittest.TestCase):

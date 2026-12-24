@@ -72,7 +72,7 @@ class CatAssistantServer(ChatKitServer[dict[str, Any]]):
     async def respond(
         self,
         thread: ThreadMetadata,
-        item: UserMessageItem | None,
+        input_user_message: UserMessageItem | None,
         context: dict[str, Any],
     ) -> AsyncIterator[ThreadStreamEvent]:
         # The agent context includes information that we'll be able to access in tool calls.

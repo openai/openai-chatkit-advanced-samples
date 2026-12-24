@@ -48,14 +48,12 @@ Cat Lounge sets its title from the cat’s name. Its image model is configured s
 Run `npm ci && npm run lint && npm run typecheck && npm run test --if-present && npm run build` in an example's `frontend` directory. In its `backend` directory, run the following checks. The tests use in-process requests and a placeholder key.
 
 ```sh
-uv sync --locked --extra dev
-uv run --locked --extra dev ruff check app
-uv run --locked --extra dev ruff format --check app
-uv run --locked --extra dev mypy app --ignore-missing-imports
-uv run --locked --extra dev python -m unittest discover -s ../../../tests -v
-if [ -d tests ]; then
-  uv run --locked --extra dev python -m unittest discover -s tests -v
-fi
+uv sync --locked
+uv run --locked ruff check app tests ../../../tests
+uv run --locked ruff format --check app tests ../../../tests
+uv run --locked ty check app
+uv run --locked python -m unittest discover -s ../../../tests -v
+uv run --locked python -m unittest discover -s tests -v
 ```
 
 ## Feature index
