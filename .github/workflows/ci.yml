@@ -34,6 +34,8 @@ jobs:
           version: "0.14.0"
           enable-cache: false
       - run: uv sync --locked --python "${{ matrix.python }}"
+      - run: uv audit --locked
+        if: matrix.python == '3.11'
       - run: .venv/bin/python -m compileall -q app
       - run: .venv/bin/ruff check app tests ../../../tests ../../../shared/chatkit_sample
       - run: .venv/bin/ruff format --check app tests ../../../tests ../../../shared/chatkit_sample

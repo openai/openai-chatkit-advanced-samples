@@ -1,16 +1,13 @@
 """Exercise the two-phase ChatKit upload flow without model calls."""
 
 import base64
-import os
 import unittest
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
 from app.attachment_store import MAX_ATTACHMENT_BYTES
-
-with patch.dict(os.environ, {"OPENAI_API_KEY": "offline-test"}):
-    from app.main import app
+from app.main import app
 
 PNG = base64.b64decode(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYGAAAAAEAAH2FzhVAAAAAElFTkSuQmCC"
@@ -51,6 +48,14 @@ class UploadTests(unittest.TestCase):
         self.assertEqual(self.client.post(url, content=large).status_code, 413)
         self.assertEqual(self.client.post(url, files={"file": large}).status_code, 413)
         self.assertEqual(self.client.put(url, content=PNG).status_code, 200)
+
+    def test_mismatched_format_and_corrupt_pixels(self):
+        jpeg = self.create("image/jpeg").json()["upload_descriptor"]["url"]
+        self.assertEqual(self.client.post(jpeg, content=PNG).status_code, 415)
+        broken = PNG.replace(b"IDAT", b"JUNK")
+        png = self.create().json()["upload_descriptor"]["url"]
+        self.assertEqual(self.client.post(png, content=broken).status_code, 415)
+        self.assertEqual(self.client.post(png, content=PNG).status_code, 200)
 
     def test_unrelated_origin_has_no_access(self):
         response = self.client.get("/support/customer", headers={"Origin": "https://example.org"})

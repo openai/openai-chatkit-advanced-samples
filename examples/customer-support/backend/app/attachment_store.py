@@ -2,11 +2,11 @@ from __future__ import annotations
 
 import asyncio
 import base64
-from io import BytesIO
 from secrets import token_urlsafe
 from typing import Any
 
-from chatkit.store import AttachmentStore, NotFoundError
+import pyvips
+from chatkit.store import AttachmentStore
 from chatkit.types import (
     Attachment,
     AttachmentCreateParams,
@@ -15,25 +15,28 @@ from chatkit.types import (
 )
 from chatkit_sample.store import MemoryStore
 from fastapi import HTTPException, status
-from PIL import Image
 from pydantic import AnyUrl
 from starlette.requests import Request
 
 MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024
-IMAGE_FORMATS = {"image/png": "PNG", "image/jpeg": "JPEG", "image/webp": "WEBP"}
+# Uploaded images must not outlive their session in libvips' operation cache.
+pyvips.cache_set_max(0)
+IMAGE_LOADERS = {
+    "image/png": pyvips.Image.pngload_buffer,
+    "image/jpeg": pyvips.Image.jpegload_buffer,
+    "image/webp": pyvips.Image.webpload_buffer,
+}
 
 
 def _check_image(data: bytes, mime: str) -> None:
-    formats = [IMAGE_FORMATS[mime]]
     try:
-        with Image.open(BytesIO(data), formats=formats) as image:
-            if image.width * image.height > 16_000_000 or getattr(image, "is_animated", False):
-                raise HTTPException(415, "Choose a still image up to 16 megapixels.")
-            image.verify()
-        # verify() only checks structure for some formats. Also decode the pixels.
-        with Image.open(BytesIO(data), formats=formats) as image:
-            image.load()
-    except (OSError, SyntaxError, ValueError, Image.DecompressionBombError) as exc:
+        # Only invoke the selected format's decoder. Read the header first,
+        # then force a sequential decode without allocating a second full image.
+        image = IMAGE_LOADERS[mime](data, access="sequential", fail_on="warning")
+        if image.width * image.height > 16_000_000 or image.get_n_pages() != 1:
+            raise HTTPException(415, "Choose a still image up to 16 megapixels.")
+        image.avg()
+    except pyvips.Error as exc:
         raise HTTPException(415, "Invalid image or incorrect image format.") from exc
 
 
@@ -68,14 +71,13 @@ class LocalAttachmentStore(AttachmentStore[dict[str, Any]]):
         upload_url = self._build_url(request, "upload_attachment", attachment_id)
         preview_url = self._build_url(request, "download_attachment", attachment_id)
 
-        attachment = ImageAttachment(
+        return ImageAttachment(
             id=attachment_id,
             name=input.name,
             mime_type=input.mime_type,
             upload_descriptor=AttachmentUploadDescriptor(url=upload_url, method="POST"),
             preview_url=preview_url,
         )
-        return attachment
 
     async def delete_attachment(self, attachment_id: str, context: dict[str, Any]) -> None:
         self.store.files.pop(attachment_id, None)
@@ -87,7 +89,7 @@ class LocalAttachmentStore(AttachmentStore[dict[str, Any]]):
         context: dict[str, Any],
     ) -> Attachment:
         self._validate_size(len(data))
-        attachment = await self._load_attachment_or_404(attachment_id, context)
+        attachment = await self.store.load_attachment(attachment_id, context)
         if attachment.upload_descriptor is None:
             raise HTTPException(409, "This attachment has already been uploaded.")
         mime = attachment.mime_type
@@ -109,7 +111,7 @@ class LocalAttachmentStore(AttachmentStore[dict[str, Any]]):
     async def read_file(
         self, attachment_id: str, context: dict[str, Any]
     ) -> tuple[Attachment, bytes]:
-        attachment = await self._load_attachment_or_404(attachment_id, context)
+        attachment = await self.store.load_attachment(attachment_id, context)
         if attachment_id not in self.store.files:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
@@ -121,7 +123,7 @@ class LocalAttachmentStore(AttachmentStore[dict[str, Any]]):
         return str(request.url_for(route_name, attachment_id=attachment_id))
 
     def _validate_mime_type(self, mime_type: str) -> None:
-        if mime_type not in IMAGE_FORMATS:
+        if mime_type not in IMAGE_LOADERS:
             raise HTTPException(415, "Choose a PNG, JPEG or WebP image.")
 
     def _validate_size(self, size: int) -> None:
@@ -141,14 +143,3 @@ class LocalAttachmentStore(AttachmentStore[dict[str, Any]]):
                 detail="Attachment requests must include HTTP context.",
             )
         return request
-
-    async def _load_attachment_or_404(
-        self, attachment_id: str, context: dict[str, Any]
-    ) -> Attachment:
-        try:
-            return await self.store.load_attachment(attachment_id, context=context)
-        except NotFoundError as exc:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"Attachment {attachment_id} does not exist.",
-            ) from exc

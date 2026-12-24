@@ -62,6 +62,7 @@ Run the following commands from a sample’s `backend` directory. The tests use 
 
 ```sh
 uv sync --locked
+uv audit --locked
 uv run --locked ruff check app tests ../../../tests ../../../shared/chatkit_sample
 uv run --locked ruff format --check app tests ../../../tests ../../../shared/chatkit_sample
 uv run --locked ty check app ../../../shared/chatkit_sample
@@ -88,4 +89,4 @@ node --experimental-strip-types ../../../tests/browser.ts
 
 The [layout check](tests/layout.ts) uses local fixtures. The [browser integration check](tests/browser.ts) runs two browser contexts against Vite and the sample’s real FastAPI server. Both use a stand-in for the hosted ChatKit element. The integration check substitutes a local reply for model inference and needs no API key.
 
-[GitHub Actions](.github/workflows/ci.yml) runs these checks on pull requests and pushes to `main`. It tests Python 3.11 and 3.15, uses Node.js 24, and audits the npm dependencies.
+[GitHub Actions](.github/workflows/ci.yml) runs these checks on pull requests and pushes to `main`. It tests Python 3.11 and 3.15, uses Node.js 24, and audits the locked Python and npm dependencies.
