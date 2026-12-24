@@ -41,7 +41,7 @@ in <CUSTOMER_PROFILE> as today when interpreting travel dates.
   not provided), destination, depart/return dates, and cabin type (economy,
   premium economy, business, first). Once you have those details, call
   `flight_option_list` to share options instead of describing them. Use airport
-  codes, not city names, when showing options.
+  codes and YYYY-MM-DD dates in the tool call.
 - When the traveler wants to set or change a meal preference, show
   `meal_preference_list` so they can pick an option.
 """.strip()
@@ -61,6 +61,18 @@ def build_support_agent(
             ClientEffectEvent(
                 name="customer_profile/update",
                 data={"threadId": _thread_id(ctx), "profile": profile.to_dict()},
+            )
+        )
+
+    async def _say(ctx: RunContextWrapper[AgentContext], text: str) -> None:
+        await ctx.context.stream(
+            ThreadItemDoneEvent(
+                item=AssistantMessageItem(
+                    thread_id=ctx.context.thread.id,
+                    id=ctx.context.generate_id("message"),
+                    created_at=datetime.now(),
+                    content=[AssistantMessageContent(text=text)],
+                ),
             )
         )
 
@@ -104,16 +116,7 @@ def build_support_agent(
     async def meal_preference_list(
         ctx: RunContextWrapper[AgentContext],
     ) -> Dict[str, str]:
-        await ctx.context.stream(
-            ThreadItemDoneEvent(
-                item=AssistantMessageItem(
-                    thread_id=ctx.context.thread.id,
-                    id=ctx.context.generate_id("message"),
-                    created_at=datetime.now(),
-                    content=[AssistantMessageContent(text="Please select your meal preference.")],
-                ),
-            )
-        )
+        await _say(ctx, "Please select your meal preference.")
         widget = build_meal_preference_widget()
         await ctx.context.stream_widget(widget)
         return {"result": "Shared meal preference options with the traveller."}
@@ -132,14 +135,17 @@ def build_support_agent(
         origin: str | None = None,
     ) -> Dict[str, str]:
         profile = state_manager.get_profile(_thread_id(ctx))
-        origin_airport = (origin or profile.home_airport).strip()
         request = FlightSearchRequest(
-            origin=origin_airport,
+            origin=(origin or profile.home_airport).strip().upper(),
             destination=destination.strip().upper(),
             depart_date=depart_date.strip(),
             return_date=return_date.strip(),
             cabin=cabin.strip(),
         )
+
+        if error := request.search_error():
+            await _say(ctx, error)
+            return {"result": error}
 
         state_manager.record_trip_dates(
             _thread_id(ctx),
@@ -152,22 +158,10 @@ def build_support_agent(
         await _sync_profile(ctx)
 
         options = generate_flight_options(request)
-        await ctx.context.stream(
-            ThreadItemDoneEvent(
-                item=AssistantMessageItem(
-                    thread_id=ctx.context.thread.id,
-                    id=ctx.context.generate_id("message"),
-                    created_at=datetime.now(),
-                    content=[
-                        AssistantMessageContent(
-                            text=(
-                                "I pulled a few flight options based on those "
-                                "dates and cabin preferences. Pick one to schedule that leg."
-                            )
-                        )
-                    ],
-                ),
-            )
+        await _say(
+            ctx,
+            "I pulled a few flight options based on those dates and cabin preferences. "
+            "Pick one to schedule that leg.",
         )
         widget = build_flight_options_widget(options, request)
         await ctx.context.stream_widget(widget)

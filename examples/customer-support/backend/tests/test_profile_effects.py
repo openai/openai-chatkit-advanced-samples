@@ -50,7 +50,7 @@ class ProfileEffectTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(effect.data["threadId"], "thread-a")
             self.assertEqual(effect.data["profile"]["bags_checked"], 1)
 
-    async def test_flight_search_streams_the_new_timeline_entry(self):
+    async def search_flights(self, **overrides):
         server = CustomerSupportServer(agent_state=AirlineStateManager())
         context = SimpleNamespace(
             thread=SimpleNamespace(id="thread-a"),
@@ -58,14 +58,16 @@ class ProfileEffectTests(unittest.IsolatedAsyncioTestCase):
             stream_widget=AsyncMock(),
             generate_id=lambda _: "msg_search",
         )
+        before = server.agent_state.to_dict("thread-a")
         tool = next(tool for tool in server.agent.tools if tool.name == "flight_option_list")
         args = json.dumps(
             {
-                "origin": "SFO",
-                "destination": "LHR",
+                "origin": " sfo ",
+                "destination": "lhr",
                 "cabin": "economy",
                 "depart_date": "2027-06-01",
                 "return_date": "2027-06-08",
+                **overrides,
             }
         )
         await tool.on_invoke_tool(
@@ -74,6 +76,29 @@ class ProfileEffectTests(unittest.IsolatedAsyncioTestCase):
             ),
             args,
         )
+        return server, context, before
+
+    async def test_invalid_search_asks_for_correction_before_logging_or_showing_options(self):
+        for invalid in (
+            {"origin": "San Francisco"},
+            {"destination": "Tokyo"},
+            {"destination": "SFO"},
+            {"destination": "J4K"},
+            {"depart_date": "2027-02-29"},
+            {"return_date": "June 8"},
+            {"return_date": "20270608"},
+            {"return_date": "2027-05-31"},
+        ):
+            with self.subTest(invalid=invalid):
+                server, context, before = await self.search_flights(**invalid)
+                context.stream_widget.assert_not_awaited()
+                context.stream.assert_awaited_once()
+                message = context.stream.await_args.args[0].item
+                self.assertTrue(message.content[0].text)
+                self.assertEqual(server.agent_state.to_dict("thread-a"), before)
+
+    async def test_flight_search_streams_the_new_timeline_entry(self):
+        server, context, _ = await self.search_flights()
         context.stream_widget.assert_awaited_once()
         (effect,) = [
             call.args[0]
