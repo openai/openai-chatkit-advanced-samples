@@ -1,6 +1,5 @@
 import { ChatKit, useChatKit } from "@openai/chatkit-react";
 import type { StartScreenPrompt } from "@openai/chatkit";
-import { useCallback, useLayoutEffect, useRef } from "react";
 
 import type { CustomerProfile } from "../hooks/useCustomerContext";
 import type { ColorScheme } from "../hooks/useColorScheme";
@@ -17,9 +16,7 @@ type ChatKitPanelProps = {
   greeting: string;
   prompts: StartScreenPrompt[];
   onThreadChange: (threadId: string | null) => void;
-  onResponseCompleted: () => void;
   onProfileUpdate: (profile: CustomerProfile, threadId: string) => void;
-  onWidgetActionComplete?: () => void;
   onChatKitReady?: (chatkit: ChatKitInstance) => void;
 };
 
@@ -28,41 +25,9 @@ export function ChatKitPanel({
   greeting,
   prompts,
   onThreadChange,
-  onResponseCompleted,
   onProfileUpdate,
-  onWidgetActionComplete,
   onChatKitReady,
 }: ChatKitPanelProps) {
-  const chatkitRef = useRef<ReturnType<typeof useChatKit> | null>(null);
-
-  const handleWidgetAction = useCallback(
-    async (
-      action: { type: string; payload?: Record<string, unknown> },
-      widgetItem: { id: string }
-    ): Promise<void> => {
-      const instance = chatkitRef.current;
-      if (!instance) {
-        return;
-      }
-
-      await instance.sendCustomAction(action, widgetItem.id);
-      onWidgetActionComplete?.();
-    },
-    [onWidgetActionComplete]
-  );
-
-  const handleEffect = useCallback(
-    ({ name, data = {} }: { name: string; data?: Record<string, unknown> }) => {
-      if (name === "customer_profile/update") {
-        const nextProfile = data.profile as CustomerProfile | undefined;
-        if (nextProfile && typeof data.threadId === "string") {
-          onProfileUpdate(nextProfile, data.threadId);
-        }
-      }
-    },
-    [onProfileUpdate]
-  );
-
   const chatkit = useChatKit({
     api: {
       url: SUPPORT_CHATKIT_API_URL,
@@ -100,12 +65,6 @@ export function ChatKitPanel({
     threadItemActions: {
       feedback: false,
     },
-    widgets: {
-      onAction: handleWidgetAction,
-    },
-    onResponseEnd: () => {
-      onResponseCompleted();
-    },
     onThreadChange: ({ threadId }) => {
       onThreadChange(threadId ?? null);
     },
@@ -115,11 +74,12 @@ export function ChatKitPanel({
     onReady: () => {
       onChatKitReady?.(chatkit);
     },
-    onEffect: handleEffect,
+    onEffect: ({ name, data }) => {
+      if (name === "customer_profile/update" && data?.profile && typeof data.threadId === "string") {
+        onProfileUpdate(data.profile as CustomerProfile, data.threadId);
+      }
+    },
   });
-  useLayoutEffect(() => {
-    chatkitRef.current = chatkit;
-  }, [chatkit]);
 
   return (
     <div className="relative h-full w-full overflow-hidden border border-slate-200/60 bg-white shadow-card dark:border-slate-800/70 dark:bg-slate-900">

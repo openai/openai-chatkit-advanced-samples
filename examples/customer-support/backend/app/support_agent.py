@@ -176,6 +176,8 @@ def build_support_agent(
             request.return_date,
         )
 
+        await _sync_profile(ctx)
+
         options = generate_flight_options(request)
         await ctx.context.stream(
             ThreadItemDoneEvent(

@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import clsx from "clsx";
 
 import { ChatKitPanel, type ChatKitInstance } from "./ChatKitPanel";
@@ -27,18 +27,6 @@ export default function Home({ scheme, onThemeChange }: HomeProps) {
       ? "from-slate-950 via-slate-950 to-slate-900 text-slate-100"
       : "from-slate-100 via-white to-slate-200 text-slate-900"
   );
-
-  const handleThreadChange = useCallback((nextThreadId: string | null) => {
-    setThreadId(nextThreadId);
-  }, []);
-
-  const handleResponseCompleted = useCallback(() => {
-    void refresh();
-  }, [refresh]);
-
-  const handleWidgetActionComplete = useCallback(() => {
-    void refresh();
-  }, [refresh]);
 
   const startScreen = useMemo(
     () => ({
@@ -75,10 +63,8 @@ export default function Home({ scheme, onThemeChange }: HomeProps) {
                 theme={scheme}
                 greeting={startScreen.greeting}
                 prompts={startScreen.prompts}
-                onThreadChange={handleThreadChange}
-                onResponseCompleted={handleResponseCompleted}
+                onThreadChange={setThreadId}
                 onProfileUpdate={setProfile}
-                onWidgetActionComplete={handleWidgetActionComplete}
                 onChatKitReady={setChatkit}
               />
             </div>
@@ -88,6 +74,7 @@ export default function Home({ scheme, onThemeChange }: HomeProps) {
             profile={profile}
             loading={loading}
             error={error}
+            onRetry={() => void refresh()}
             view={view}
             onViewChange={setView}
             chatkit={chatkit}

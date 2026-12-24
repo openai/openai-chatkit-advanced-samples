@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useState } from "react";
 
 import { SUPPORT_CUSTOMER_URL } from "../lib/config";
 
@@ -66,61 +66,64 @@ async function loadProfile(threadId: string | null, signal: AbortSignal) {
   return payload.customer;
 }
 
-export function useCustomerContext(threadId: string | null) {
-  // Returning to a thread starts a new visit. Old callbacks must stay inactive.
-  const visit = useMemo(() => ({ threadId }), [threadId]);
-  const activeVisit = useRef<typeof visit | null>(null);
-  const currentRequest = useRef<AbortController | null>(null);
-  const [result, setResult] = useState<{
-    visit: typeof visit;
-    profile: CustomerProfile | null;
-    error: string | null;
-  } | null>(null);
+type Result = {
+  threadId: string | null;
+  profile: CustomerProfile | null;
+  error: string | null;
+};
 
-  const fetchProfile = useCallback(() => {
-    if (activeVisit.current !== visit) return Promise.resolve();
-    currentRequest.current?.abort();
-    const controller = new AbortController();
-    currentRequest.current = controller;
-    return loadProfile(visit.threadId, controller.signal)
-      .then((profile) => {
-        if (!controller.signal.aborted) setResult({ visit, profile, error: null });
-      })
-      .catch((err: unknown) => {
-        if (controller.signal.aborted) return;
-        const error = err instanceof Error ? err.message : String(err);
-        setResult({ visit, profile: null, error });
-      });
-  }, [visit]);
+// Each visit gets its own loader, even when returning to the same thread.
+export function createProfileLoader(
+  threadId: string | null,
+  display: (result: Result | null) => void
+) {
+  let request: AbortController | undefined;
 
-  useLayoutEffect(() => {
-    activeVisit.current = visit;
-    void fetchProfile();
-    return () => {
-      activeVisit.current = null;
-      currentRequest.current?.abort();
-    };
-  }, [visit, fetchProfile]);
-
-  const refresh = useCallback(() => {
-    if (activeVisit.current === visit) {
-      setResult((previous) => (previous?.error ? null : previous));
+  async function load() {
+    request?.abort();
+    request = new AbortController();
+    const { signal } = request;
+    display(null);
+    try {
+      const profile = await loadProfile(threadId, signal);
+      if (!signal.aborted) display({ threadId, profile, error: null });
+    } catch (error) {
+      if (signal.aborted) return;
+      const message = error instanceof Error ? error.message : String(error);
+      display({ threadId, profile: null, error: message });
     }
-    return fetchProfile();
-  }, [visit, fetchProfile]);
+  }
 
-  const setProfile = useCallback((profile: CustomerProfile, sourceThread: string) => {
-    if (activeVisit.current !== visit || sourceThread !== visit.threadId) return;
-    currentRequest.current?.abort();
-    setResult({ visit, profile, error: null });
-  }, [visit]);
+  return {
+    start() {
+      void load();
+      return () => {
+        request?.abort();
+        request = undefined;
+      };
+    },
+    refresh: () => (request ? load() : Promise.resolve()),
+    setProfile: (profile: CustomerProfile, sourceThread: string) => {
+      if (!request || threadId !== sourceThread) return;
+      // The server already sent the new profile. Ignore the older snapshot.
+      request.abort();
+      display({ threadId, profile, error: null });
+    },
+  };
+}
 
-  const current = result?.visit === visit ? result : null;
+export function useCustomerContext(threadId: string | null) {
+  const [result, setResult] = useState<Result | null>(null);
+  const loader = useMemo(() => createProfileLoader(threadId, setResult), [threadId]);
+  useLayoutEffect(() => loader.start(), [loader]);
+
+  // Hide the last profile on the very first render of a new thread.
+  const current = result?.threadId === threadId ? result : null;
   return {
     profile: current?.profile ?? null,
     loading: !current,
     error: current?.error ?? null,
-    refresh,
-    setProfile,
+    refresh: loader.refresh,
+    setProfile: loader.setProfile,
   };
 }

@@ -16,6 +16,7 @@ type CustomerContextPanelProps = {
   profile: CustomerProfile | null;
   loading: boolean;
   error: string | null;
+  onRetry: () => void;
   view: SupportView;
   onViewChange: (view: SupportView) => void;
   chatkit: ChatKitInstance | null;
@@ -31,6 +32,7 @@ export function CustomerContextPanel({
   profile,
   loading,
   error,
+  onRetry,
   view,
   onViewChange,
   chatkit,
@@ -65,6 +67,9 @@ export function CustomerContextPanel({
           <h2 className="text-xl font-semibold">Customer profile</h2>
         </header>
         <p className="text-sm">{error}</p>
+        <button type="button" className="self-start text-sm font-medium underline" onClick={onRetry}>
+          Retry
+        </button>
       </section>
     );
   }

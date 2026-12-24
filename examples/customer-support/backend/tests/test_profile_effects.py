@@ -1,11 +1,13 @@
 """Every profile update must identify its source thread, including tool results."""
 
+import json
 import os
 import unittest
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 from agents.tool_context import ToolContext
+from chatkit.types import ClientEffectEvent
 
 with patch.dict(os.environ, {"OPENAI_API_KEY": "offline-test"}):
     from app.airline_state import AirlineStateManager
@@ -28,3 +30,36 @@ class ProfileEffectTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(effect.name, "customer_profile/update")
             self.assertEqual(effect.data["threadId"], "thread-a")
             self.assertEqual(effect.data["profile"]["bags_checked"], 1)
+
+    async def test_flight_search_streams_the_new_timeline_entry(self):
+        server = CustomerSupportServer(agent_state=AirlineStateManager())
+        context = SimpleNamespace(
+            thread=SimpleNamespace(id="thread-a"),
+            stream=AsyncMock(),
+            stream_widget=AsyncMock(),
+            generate_id=lambda _: "msg_search",
+        )
+        tool = next(tool for tool in server.agent.tools if tool.name == "flight_option_list")
+        args = json.dumps(
+            {
+                "origin": "SFO",
+                "destination": "LHR",
+                "cabin": "economy",
+                "depart_date": "2027-06-01",
+                "return_date": "2027-06-08",
+            }
+        )
+        await tool.on_invoke_tool(
+            ToolContext(
+                context=context, tool_name=tool.name, tool_call_id="search", tool_arguments=args
+            ),
+            args,
+        )
+        context.stream_widget.assert_awaited_once()
+        (effect,) = [
+            call.args[0]
+            for call in context.stream.await_args_list
+            if isinstance(call.args[0], ClientEffectEvent)
+        ]
+        self.assertEqual(effect, server._profile_effect("thread-a"))
+        self.assertIn("SFO → LHR", effect.data["profile"]["timeline"][0]["entry"])
