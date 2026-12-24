@@ -8,6 +8,10 @@ Deliver airline-quality support with a ChatKit-powered workflow. This example pa
 - Chat composer dictation (speech-to-text) so you can talk your prompts instead of typing.
 - Tools for seat changes, confirmed flight cancellations, and itinerary updates that sync with the UI in real time.
 
+## How the customer panel stays in sync
+
+When you open a conversation, the [profile loader](frontend/src/hooks/useCustomerContext.ts) fetches its customer once. Tools and widget actions send a `customer_profile/update` effect with the thread ID and the new profile whenever they change it. The panel can show that update immediately and cancel an older load. Switching conversations clears the panel and stops the previous loader.
+
 ## Prerequisites
 - Python 3.11+
 - Node.js 24 LTS (or 22.13+)

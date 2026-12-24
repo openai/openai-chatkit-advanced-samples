@@ -13,6 +13,8 @@ from unittest.mock import patch
 
 # Construct the sample's client without reading credentials or making API calls.
 with patch.dict(os.environ, {"OPENAI_API_KEY": "synthetic-test-key"}):
+    from chatkit.types import Action, ThreadMetadata, WidgetItem
+
     from app.airline_state import AirlineStateManager
     from app.flight_options import (
         FlightSearchRequest,
@@ -20,7 +22,6 @@ with patch.dict(os.environ, {"OPENAI_API_KEY": "synthetic-test-key"}):
         generate_flight_options,
     )
     from app.server import CustomerSupportServer
-    from chatkit.types import Action, ThreadMetadata, WidgetItem
 
 
 class BookingIdempotencyTests(unittest.IsolatedAsyncioTestCase):
@@ -97,7 +98,7 @@ class BookingIdempotencyTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_completed_selection_remains_idempotent(self):
         events = [event async for event in self.selection()]
-        self.assertTrue(events)
+        self.assertIn(self.server._profile_effect(self.thread.id), events)
         self.assertEqual([event async for event in self.selection()], [])
         self.assertEqual(
             len(self.state.get_profile(self.thread.id).segments), self.original_count + 1
