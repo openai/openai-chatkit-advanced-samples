@@ -1,28 +1,39 @@
-# OpenAI ChatKit Examples
+# OpenAI ChatKit advanced samples
 
-This repository collects scenario-driven ChatKit demos. Each example pairs a FastAPI backend with a Vite + React frontend, implementing a custom backend using ChatKit Python SDK and wiring it up with ChatKit.js client-side.
-
-You can run the following examples:
-
-- [**Cat Lounge**](examples/cat-lounge) - caretaker for a virtual cat that helps improve energy, happiness, and cleanliness stats.
-- [**Customer Support**](examples/customer-support) – airline concierge with live itinerary data, timeline syncing, and domain-specific tools.
-- [**News Guide**](examples/news-guide) – Foxhollow Dispatch newsroom assistant with article search, @-mentions, and page-aware responses.
-- [**Metro Map**](examples/metro-map) – chat-driven metro planner with a React Flow network of lines and stations.
+Each sample pairs a React and Vite frontend with a FastAPI server. The server uses the [ChatKit Python SDK](https://openai.github.io/chatkit-python/) and the [OpenAI Agents SDK](https://openai.github.io/openai-agents-python/). Pick a sample to see how a conversation can change the app around it.
 
 ## Quickstart
 
-1. Install Node.js 24 LTS (or 22.13+), Python 3.11+, and [uv](https://docs.astral.sh/uv/getting-started/installation/) 0.14 or later.
-2. Export `OPENAI_API_KEY` in your shell. Keep this key out of browser code and `VITE_` variables.
-3. Launch an example from the repo root, or with `npm run start` from the project directory:
+1. Install Node.js 24 LTS or Node.js 22 (22.13+), npm 9+, Python 3.11+, and [uv](https://docs.astral.sh/uv/getting-started/installation/) 0.14 or later.
+2. Set `OPENAI_API_KEY` in the shell that starts the backend. Keep it out of browser code and `VITE_` variables. Chat, image generation, and transcription use the OpenAI API and may incur charges.
+3. Run one command from the repository root. Open the local URL once both servers are ready.
 
-| Example          | Command for repo root      | Command for project directory                              | URL                   |
-| ---------------- | -------------------------- | ---------------------------------------------------------- | --------------------- |
-| Cat Lounge       | `npm run cat-lounge`       | `cd examples/cat-lounge && npm ci && npm run start`   | http://localhost:5170 |
-| Customer Support | `npm run customer-support` | `cd examples/customer-support && npm ci && npm start` | http://localhost:5171 |
-| News Guide       | `npm run news-guide`       | `cd examples/news-guide && npm ci && npm run start`   | http://localhost:5172 |
-| Metro Map        | `npm run metro-map`        | `cd examples/metro-map && npm ci && npm run start`    | http://localhost:5173 |
+| Sample | Try this first | Command | App | API port |
+| --- | --- | --- | --- | --- |
+| [Cat Lounge](examples/cat-lounge) | Name a cat, then type `/care` | `npm run cat-lounge` | [localhost:5170](http://localhost:5170) | 8000 |
+| [Customer Support](examples/customer-support) | Change a seat and check the itinerary | `npm run customer-support` | [localhost:5171](http://localhost:5171) | 8001 |
+| [News Guide](examples/news-guide) | Open a story and ask for a summary | `npm run news-guide` | [localhost:5172](http://localhost:5172) | 8002 |
+| [Metro Map](examples/metro-map) | Plan a route and click a station source | `npm run metro-map` | [localhost:5173](http://localhost:5173) | 8003 |
 
-The launchers install from the committed npm and uv lockfiles. Vite listens locally by default. If you use a tunnel, allow only its exact hostname with `__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS`. Read [Running the samples safely](SECURITY.md) before exposing a sample.
+From a sample directory, `npm ci && npm start` runs the same launcher. It installs the frontend and backend from their lockfiles. The apps include a local ChatKit domain key and use Vite to proxy requests to the backend. Stop both servers with Ctrl+C. Restarting the backend resets the in-memory data.
+
+These demos use fictional data and unauthenticated endpoints. Read [Running the samples safely](SECURITY.md#running-the-samples-safely) before exposing a sample to other users.
+
+## Feature index
+
+Follow the [integration guide](agents.md) to trace a request from the browser to an agent and back. Each sample also has a walkthrough.
+
+| What you want to build | Start here |
+| --- | --- |
+| A read-only widget | Cat Lounge’s [profile card](examples/cat-lounge/backend/app/widgets/profile_card_widget.py) |
+| A picker with client and server actions | The [name picker](examples/cat-lounge/backend/app/widgets/name_suggestions_widget.py) and [action handler](examples/cat-lounge/backend/app/server.py) |
+| A command that sends a message | [Cat Lounge’s `/care` menu](examples/cat-lounge/frontend/src/components/ChatKitPanel.tsx) |
+| A confirmation before changing data | The [cancellation card](examples/customer-support/backend/app/flight_cancellation.py) and [saved choices](examples/customer-support/backend/app/server.py) |
+| A panel that updates during a conversation | [Support tools](examples/customer-support/backend/app/support_agent.py) and the [profile loader](examples/customer-support/frontend/src/hooks/useCustomerContext.ts) |
+| Photos and dictation | The [attachment store](examples/customer-support/backend/app/attachment_store.py) and [transcription handler](examples/customer-support/backend/app/server.py) |
+| Answers about the open page | The [article header and composer](examples/news-guide/frontend/src/components/ChatKitPanel.tsx) and [news tools](examples/news-guide/backend/app/agents/news_agent.py) |
+| Mentions, previews and agent selection | [Tag search](examples/news-guide/frontend/src/hooks/useTags.ts), [preview widgets](examples/news-guide/backend/app/widgets/preview_widgets.py) and [agent routing](examples/news-guide/backend/app/server.py) |
+| Clickable route annotations and a client tool | [Metro tools](examples/metro-map/backend/app/agents/metro_map_agent.py) and [canvas callbacks](examples/metro-map/frontend/src/components/ChatKitPanel.tsx) |
 
 ## Choosing models
 
@@ -45,7 +56,7 @@ Cat Lounge sets its title from the cat’s name. Its image model is configured s
 
 ## Local checks
 
-Run `npm ci && npm run lint && npm run typecheck && npm run test --if-present && npm run build` in an example's `frontend` directory. In its `backend` directory, run the following checks. The tests use in-process requests and a placeholder key.
+Run the following commands from a sample’s `backend` directory. The tests use local requests and placeholder credentials.
 
 ```sh
 uv sync --locked
@@ -56,144 +67,16 @@ uv run --locked python -m unittest discover -s ../../../tests -v
 uv run --locked python -m unittest discover -s tests -v
 ```
 
-The browser check uses the built frontend and a local stand-in for ChatKit. Install test tools with `npm ci` at the repository root, then run `node ../../../tests/layout.mjs` from a sample’s `frontend` directory. It uses Chrome by default. Set `CHROME_PATH` to use a different Chromium executable.
+Run the frontend checks from the same sample’s `frontend` directory.
 
-## Feature index
+```sh
+npm ci
+npm run lint
+npm run typecheck
+npm run test --if-present
+npm run build
+```
 
-### Server tool calls to retrieve application data for inference
+For the [browser layout check](tests/layout.mjs), install the test dependency with `npm ci` at the repository root. From the built `frontend` directory, run `node ../../../tests/layout.mjs`. The test uses Chrome, local fixtures and a stand-in ChatKit element. Set `CHROME_PATH` to use a different Chromium executable.
 
-- **Cat Lounge**:
-  - Function tool `get_cat_status` ([cat_agent.py](examples/cat-lounge/backend/app/cat_agent.py)) pulls the latest cat stats for the agent.
-- **News Guide**:
-  - The agent leans on a suite of retrieval tools—`list_available_tags_and_keywords`, `get_article_by_id`, `search_articles_by_tags/keywords/exact_text`, and `get_current_page`—before responding, and uses `show_article_list_widget` to present results ([news_agent.py](examples/news-guide/backend/app/agents/news_agent.py)).
-  - Hidden context such as the featured landing page is normalized into agent input so summaries and recommendations stay grounded ([news_agent.py](examples/news-guide/backend/app/agents/news_agent.py)).
-- **Metro Map**:
-  - The metro agent syncs map data with `get_map` and surfaces line and station details via `list_lines`, `list_stations`, and `get_station` before giving directions ([metro_map_agent.py](examples/metro-map/backend/app/agents/metro_map_agent.py)).
-  - `show_line_selector` presents the user a multiple-choice question using a widget.
-  - Route-planning replies attach entity sources for the stations in the suggested path as annotations.
-- **Customer Support**:
-  - The concierge prepends a `<CUSTOMER_PROFILE>` snapshot (itinerary, loyalty, recent timeline) before each run and exposes tools to change seats, cancel trips, add bags, set meals, surface flight options, and request assistance against the per-thread `AirlineStateManager` state ([server.py](examples/customer-support/backend/app/server.py), [support_agent.py](examples/customer-support/backend/app/support_agent.py), [airline_state.py](examples/customer-support/backend/app/airline_state.py)).
-
-### Client tool calls that mutate or fetch UI state
-
-- **Metro Map**:
-  - Client tool `get_selected_stations` pulls the currently selected nodes from the canvas so the agent can use client-side state in its response ([ChatKitPanel.tsx](examples/metro-map/frontend/src/components/ChatKitPanel.tsx), [metro_map_agent.py](examples/metro-map/backend/app/agents/metro_map_agent.py)).
-
-### Fire-and-forget client effects
-
-- **Cat Lounge**:
-  - The [store](examples/cat-lounge/frontend/src/store/useAppStore.ts) handles `update_cat_status` and `cat_say` effects for the active thread.
-- **Metro Map**:
-  - Client effect `location_select_mode` is streamed within the server action handler ([server.py](examples/metro-map/backend/app/server.py)) after a line is chosen and updates the metro map canvas ([ChatKitPanel.tsx](examples/metro-map/frontend/src/components/ChatKitPanel.tsx)).
-  - Client effect `add_station` is streamed by the agent after map updates to immediately sync the canvas and focus the newly created stop ([metro_map_agent.py](examples/metro-map/backend/app/agents/metro_map_agent.py), [ChatKitPanel.tsx](examples/metro-map/frontend/src/components/ChatKitPanel.tsx)).
-- **Customer Support**:
-  - The server streams `customer_profile/update` effects after tools or widget actions so the side panel mirrors the latest itinerary, loyalty, and timeline data ([support_agent.py](examples/customer-support/backend/app/support_agent.py), [server.py](examples/customer-support/backend/app/server.py)).
-
-### Page-aware model responses
-
-- **News Guide**:
-  - The ChatKit client forwards the currently open article id in an `article-id` header so the backend can scope responses to “this page” ([ChatKitPanel.tsx](examples/news-guide/frontend/src/components/ChatKitPanel.tsx)).
-  - The server reads that request context and exposes `get_current_page` so the agent can load full content without asking the user to paste it ([main.py](examples/news-guide/backend/app/main.py), [news_agent.py](examples/news-guide/backend/app/agents/news_agent.py)).
-
-### Progress updates
-
-- **News Guide**:
-  - Retrieval tools stream `ProgressUpdateEvent` messages while searching tags, authors, keywords, exact text, or loading the current page so the UI surfaces “Searching…”/“Loading…” states ([news_agent.py](examples/news-guide/backend/app/agents/news_agent.py)).
-  - The event finder emits progress as it scans dates, days of week, or keywords to keep users informed during longer lookups ([event_finder_agent.py](examples/news-guide/backend/app/agents/event_finder_agent.py)).
-- **Metro Map**:
-  - The metro agent emits a progress update while retrieving map information in `get_map`; it also emits a progress update while waiting for a client tool call to complete in `get_selected_stations` ([metro_map_agent.py](examples/metro-map/backend/app/agents/metro_map_agent.py)).
-
-### Response lifecycle UI state
-
-- **Metro Map**:
-  - The client locks map interaction at response start and unlocks when the stream ends so canvas state doesn’t drift during agent updates by adding `onResponseStart` and `onResponseEnd` handlers ([ChatKitPanel.tsx](examples/metro-map/frontend/src/components/ChatKitPanel.tsx)).
-
-### Widgets without actions
-
-- **Cat Lounge**:
-  - Server tool `show_cat_profile` streams a presentation widget defined in [profile_card_widget.py](examples/cat-lounge/backend/app/profile_card_widget.py).
-
-### Widgets with actions
-
-- **Cat Lounge**:
-  - The [name suggestions widget](examples/cat-lounge/backend/app/widgets/cat_name_suggestions.widget) sends `cats.select_name` to the server. For `cats.more_names`, [ChatKitPanel.tsx](examples/cat-lounge/frontend/src/components/ChatKitPanel.tsx) sends a new user message.
-- **Customer Support**:
-  - Flight and meal widgets stream with action payloads (`flight.select`, `support.set_meal_preference`) to capture choices before booking, built from `.widget` templates ([flight_options.py](examples/customer-support/backend/app/flight_options.py), [meal_preferences.py](examples/customer-support/backend/app/meal_preferences.py), [support_agent.py](examples/customer-support/backend/app/support_agent.py)).
-- **News Guide**:
-  - Article list widgets render “View” buttons that dispatch `open_article` actions for client navigation and engagement ([news_agent.py](examples/news-guide/backend/app/agents/news_agent.py), [article_list_widget.py](examples/news-guide/backend/app/widgets/article_list_widget.py)).
-  - The event finder streams a timeline widget with `view_event_details` buttons configured for server handling so users can expand items inline ([event_finder_agent.py](examples/news-guide/backend/app/agents/event_finder_agent.py), [event_list_widget.py](examples/news-guide/backend/app/widgets/event_list_widget.py)).
-- **Metro Map**:
-  - The server tool `show_line_selector` streams a widget with the `line.select` action configured to fire on list item click ([metro_map_agent.py](examples/metro-map/backend/app/agents/metro_map_agent.py), [line_select_widget.py](examples/metro-map/backend/app/widgets/line_select_widget.py)).
-
-### Server-handled widget actions
-
-- **Cat Lounge**:
-  - [server.py](examples/cat-lounge/backend/app/server.py) saves the selected name, updates the widget and sends the saved cat back in an `update_cat_status` effect. The dashboard can show the name immediately without fetching the cat again.
-- **Customer Support**:
-  - The server checks each choice against the saved widget before it schedules a flight, records a meal preference, or confirms a cancellation. It replaces the card and sends the updated itinerary to the panel ([server.py](examples/customer-support/backend/app/server.py)).
-- **News Guide**:
-  - The `view_event_details` action is processed server-side to update the timeline widget with expanded descriptions without a round trip to the model ([server.py](examples/news-guide/backend/app/server.py)).
-- **Metro Map**:
-  - The `line.select` action is handled server-side to stream an updated widget, add a `<LINE_SELECTED>` hidden context item to thread, stream an assistant message to ask the user whether to add the station at the line’s start or end, and trigger the `location_select_mode` client effect for the UI to sync ([server.py](examples/metro-map/backend/app/server.py)).
-
-### Attachments
-
-- **Customer Support**:
-  - [Customer Support](examples/customer-support/frontend/src/components/CustomerContextPanel.tsx) adds photos to the composer. ChatKit requests a local upload URL and sends the image through the Vite proxy. The [attachment store](examples/customer-support/backend/app/attachment_store.py) checks the size and file signature, then builds a data URL for previews and model input.
-
-### Dictation (speech-to-text)
-
-- **Customer Support**:
-  - The chat composer supports built-in dictation (click the mic button to speak). It's enabled client-side via `composer.dictation` ([ChatKitPanel.tsx](examples/customer-support/frontend/src/components/ChatKitPanel.tsx)) and handled server-side by implementing `ChatKitServer.transcribe()` ([server.py](examples/customer-support/backend/app/server.py)).
-
-### Annotations
-
-- **Metro Map**:
-  - The `plan_route` tool renders each station in a planned route as an entity source on the assistant message. The station is rendered as inline annotations in the assistant message and also in the sources list.
-  - The client’s entity click handler pans the React Flow canvas to the clicked station ([ChatKitPanel.tsx](examples/metro-map/frontend/src/components/ChatKitPanel.tsx), [metro_map_agent.py](examples/metro-map/backend/app/agents/metro_map_agent.py)).
-
-### Thread titles
-
-- **Cat Lounge**:
-  - After the user names the cat, the `set_cat_name` tool locks in the name and updates the thread title to `{name}’s Lounge` before saving it ([cat_agent.py](examples/cat-lounge/backend/app/cat_agent.py)).
-- **Customer Support**:
-  - A lightweight title agent names the conversation on the first user message without delaying the first reply ([title_agent.py](examples/customer-support/backend/app/title_agent.py), [server.py](examples/customer-support/backend/app/server.py)).
-- **News Guide**:
-  - The `title_agent` runs on the first user message to generate a short newsroom-friendly title when none exists ([server.py](examples/news-guide/backend/app/server.py), [title_agent.py](examples/news-guide/backend/app/agents/title_agent.py)).
-- **Metro Map**:
-  - The metro server uses a dedicated `title_agent` to set a brief metro-planning title on the first turn and persists it to thread metadata ([server.py](examples/metro-map/backend/app/server.py), [title_agent.py](examples/metro-map/backend/app/agents/title_agent.py)).
-
-### Entity tags (@-mentions)
-
-- **News Guide**:
-  - Entity search and previews power @-mentions for articles/authors in the composer (type `@` or click the `@` button) and render hover previews via `/articles/tags` ([ChatKitPanel.tsx](examples/news-guide/frontend/src/components/ChatKitPanel.tsx), [main.py](examples/news-guide/backend/app/main.py)).
-  - Tagged entities are converted into model-readable markers so the agent can fetch the right records (`<ARTICLE_REFERENCE>` / `<AUTHOR_REFERENCE>`) ([thread_item_converter.py](examples/news-guide/backend/app/thread_item_converter.py)).
-  - Article reference tags are resolved into full articles via the instructed `get_article_by_id` tool before the agent cites details ([news_agent.py](examples/news-guide/backend/app/agents/news_agent.py)).
-- **Metro Map**:
-  - The composer’s entity search lists stations so users can @-mention them (type `@` or click the `@` button); clicking a tag also focuses the station on the canvas ([ChatKitPanel.tsx](examples/metro-map/frontend/src/components/ChatKitPanel.tsx)).
-  - Tagged stations are converted into `<STATION_TAG>` blocks with full line metadata so the agent can answer without another lookup ([thread_item_converter.py](examples/metro-map/backend/app/thread_item_converter.py), [server.py](examples/metro-map/backend/app/server.py)).
-
-### Composer commands
-
-- **Cat Lounge**:
-  - The `/care` command opens a state-aware submenu for feeding, playing with, or cleaning the cat, then sends the selected request through `chatkit.sendUserMessage()` ([ChatKitPanel.tsx](examples/cat-lounge/frontend/src/components/ChatKitPanel.tsx)).
-- **News Guide**:
-  - The `/find-events` command opens a date-range submenu, selects the existing `event_finder` composer tool, and prefills a reviewable prompt with `chatkit.setComposerValue()` ([ChatKitPanel.tsx](examples/news-guide/frontend/src/components/ChatKitPanel.tsx)).
-
-### Tool choice (composer menu)
-
-- **News Guide**:
-  - The ChatKit client is configured with a `composer.tools` option that specifies options in the composer menu ([ChatKitPanel.tsx](examples/news-guide/frontend/src/components/ChatKitPanel.tsx))
-  - Composer tool buttons let users force specific agents (`event_finder`, `puzzle`), setting `tool_choice` on the request ([config.ts](examples/news-guide/frontend/src/lib/config.ts)).
-  - The backend routes these tool choices to specialized agents before falling back to the News Guide agent ([server.py](examples/news-guide/backend/app/server.py)).
-
-### Custom header actions
-
-- **Metro Map**:
-  - The chat header uses a right-side icon toggle (`dark-mode` / `light-mode`) to flip the app’s color scheme client-side ([ChatKitPanel.tsx](examples/metro-map/frontend/src/components/ChatKitPanel.tsx)).
-
-### Image generation
-
-- **Cat Lounge**:
-  - The `cat_agent` includes an `ImageGenerationTool` configured with 3 partial images.
-  - The cat lounge server's `respond` method passes in `ResponseStreamConverter(partial_images=3)` when invoking `stream_agent_response` so that the helper correctly computes image generation progress when streaming each partial image.
+[GitHub Actions](.github/workflows/ci.yml) runs these checks on pull requests and pushes to `main`. It tests Python 3.11 and 3.15, uses Node.js 24, and audits the npm dependencies.

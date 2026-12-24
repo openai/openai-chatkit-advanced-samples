@@ -1,30 +1,10 @@
-# ChatKit Frontend
+# Cat Lounge frontend
 
-This Vite + React client wraps the ChatKit web component in a slim list UI so you can focus on iterating with the backend agent. It mirrors the root README tone while surfacing the project paths and configuration you need day to day.
+Use the [Cat Lounge quickstart](../README.md#quickstart) to run both servers. If the API is already running on port 8000, run `npm ci` and `npm run dev` in this directory, then open [localhost:5170](http://localhost:5170).
 
-## Quick Reference
-- App entry point: `src/main.tsx`
-- ChatKit config helper: `src/lib/config.ts`
-- Cat dashboard UI: `src/App.tsx` and `src/components`
-- Styling: `src/index.css` (Tailwind layers)
+- [App.tsx](src/App.tsx) connects the dashboard buttons to the chat.
+- [ChatKitPanel.tsx](src/components/ChatKitPanel.tsx) handles commands and widget actions.
+- [config.ts](src/lib/config.ts) sets the greeting, starter prompts, local domain key and API paths.
+- [index.css](src/index.css) contains the app styles.
 
-## Requirements
-- Node.js 24 LTS (or 22.13+)
-- Backend API running locally (defaults to `http://127.0.0.1:8000`).
-
-## Environment Variables
-
-Optional overrides include `VITE_CHATKIT_API_URL`, `VITE_CAT_STATE_API_URL`, and `VITE_CHATKIT_API_DOMAIN_KEY`. If you change them, restart `npm run dev` so Vite reloads the new values.
-
-## Install & Run
-
-```bash
-npm ci
-npm run dev
-```
-
-The dev server is available at `http://127.0.0.1:5170`, which works for local development. To test remote access flows, you can temporarily expose the app with a tunnel (for example `ngrok http 5170`) after allowlisting that hostname.
-
-For production deployments, host the app on infrastructure you control behind a managed domain. Register that domain on the [domain allowlist page](https://platform.openai.com/settings/organization/security/domain-allowlist), add it to `frontend/vite.config.ts` under `server.allowedHosts`, and set the resulting key via `VITE_CHATKIT_API_DOMAIN_KEY`.
-
-Need backend guidance? See the root README for FastAPI setup and domain allowlisting steps.
+Vite proxies the default `/chatkit` and `/cats` paths. To point both at a different backend, set `BACKEND_URL` before starting Vite. For separate paths use `VITE_CHATKIT_API_URL` and `VITE_CAT_STATE_API_URL`. See the [integration guide](../../../agents.md#domains-and-access) before sharing a demo.

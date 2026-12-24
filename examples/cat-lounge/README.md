@@ -1,29 +1,21 @@
 # Cat Lounge
 
-Virtual cat caretaker demo built with ChatKit (FastAPI backend + Vite/React frontend).
+Look after a virtual cat. Each conversation has its own cat, name and care history. The dashboard shows energy, happiness and cleanliness as you play.
 
 ## Quickstart
 
-1. Export `OPENAI_API_KEY`.
-2. From the repo root run `npm run cat-lounge` (or `cd examples/cat-lounge && npm ci && npm run start`).
-3. Go to http://localhost:5170
+Follow the [setup instructions](../../README.md#quickstart), run `npm run cat-lounge` from the repository root and open [localhost:5170](http://localhost:5170).
 
-## Example prompts
+## Try it
 
-- "Feed the cat a tuna treat."
-- "The cat looks a little messy—give them a bath."
-- "What should I name the cat?"
-- "Can I see the cat's profile card?"
-- "Hello, cat! How are you feeling?"
-- Type `/care` to choose a care action from the command menu.
+1. Ask “What should I name the cat?” Choose a suggestion or request another set. The first name you choose becomes permanent for that conversation.
+2. Type `/care` and choose a care action. Watch the dashboard change. You can also ask “Feed the cat a tuna treat.”
+3. Ask “Can I see the cat’s profile card?” Then try “How are you feeling?” to see the cat speak.
+4. Ask for a picture of your cat. The image tool streams partial results as the picture takes shape.
 
-## Features
+## Follow the code
 
-- Server tools to read and mutate per-thread cat state: `get_cat_status`, `feed_cat`, `play_with_cat`, `clean_cat`, `set_cat_name`, `speak_as_cat`.
-- A name picker with a server action to save the choice (`cats.select_name`) and a client action to request more ideas (`cats.more_names`).
-- Profile card widget (`show_cat_profile`) streamed from the server with presentation-only content.
-- One-way client effects (`update_cat_status`, `cat_say`) are streamed from the server to keep the UI stats in sync and surface speech bubbles after each server tool invocation.
-- Hidden context tags track recent actions (<FED_CAT>, <PLAYED_WITH_CAT>, <CLEANED_CAT>, <CAT_NAME_SELECTED>) so the agent remembers what already happened.
-- Quick actions call `chatkit.sendUserMessage` to send canned requests without typing ([App.tsx](frontend/src/App.tsx)).
-- The `/care` composer command opens a state-aware Feed/Play/Clean submenu and sends the selected request through `chatkit.sendUserMessage` ([ChatKitPanel.tsx](frontend/src/components/ChatKitPanel.tsx)).
-- Image generation for cat pictures with partials using `ImageGenerationTool`
+- The [name picker](backend/app/widgets/name_suggestions_widget.py) uses `cats.select_name` to save a choice on the server. The [React panel](frontend/src/components/ChatKitPanel.tsx) handles `cats.more_names` and the `/care` menu.
+- The [server](backend/app/server.py) saves the name and conversation title before streaming the selected card. It passes the latest 20 thread items to the agent, including hidden updates such as `<CAT_NAME_SELECTED>` and `<FED_CAT>`.
+- The [agent](backend/app/cat_agent.py) changes the cat’s stats and sends `update_cat_status` or `cat_say` effects. The [client store](frontend/src/store/useAppStore.ts) applies them to the active conversation.
+- The [profile card](backend/app/widgets/profile_card_widget.py) displays the cat’s details. To adjust image streaming, keep the partial image counts in the agent and server in sync.
