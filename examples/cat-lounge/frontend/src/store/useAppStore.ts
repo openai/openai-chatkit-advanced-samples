@@ -12,36 +12,12 @@ type SpeechState = (CatSpeechPayload & { id: number }) | null;
 type AppState = {
   scheme: ColorScheme;
   setScheme: (scheme: ColorScheme) => void;
-  threadId: string | null;
-  setThreadId: (threadId: string | null) => void;
+  setThreadId: (threadId: string | null) => Promise<void>;
   cat: CatStatePayload;
-  refreshCat: (overrideId?: string | null) => Promise<CatStatePayload | undefined>;
-  applyCatUpdate: (update: Partial<CatStatePayload>) => void;
   speech: SpeechState;
-  setSpeech: (payload: CatSpeechPayload) => void;
   flashMessage: string | null;
-  setFlashMessage: (message: string | null) => void;
+  onEffect: (effect: { name: string; data?: Record<string, unknown> }) => void;
 };
-
-const SPEECH_TIMEOUT_MS = 10_000;
-const FLASH_TIMEOUT_MS = 10_000;
-
-let speechTimer: ReturnType<typeof setTimeout> | null = null;
-let flashTimer: ReturnType<typeof setTimeout> | null = null;
-
-function clearSpeechTimer() {
-  if (speechTimer) {
-    clearTimeout(speechTimer);
-    speechTimer = null;
-  }
-}
-
-function clearFlashTimer() {
-  if (flashTimer) {
-    clearTimeout(flashTimer);
-    flashTimer = null;
-  }
-}
 
 function getInitialScheme(): ColorScheme {
   if (typeof window === "undefined") {
@@ -67,19 +43,40 @@ function syncSchemeWithDocument(scheme: ColorScheme) {
   window.localStorage.setItem(THEME_STORAGE_KEY, scheme);
 }
 
-function celebrateReveal() {
-  void confetti({
-    particleCount: 50,
-    spread: 100,
-    origin: { y: 0.7 },
-    zIndex: 1000,
-    scalar: 0.9,
-  });
+function celebrate(previous: CatStatePayload, cat: CatStatePayload) {
+  if (typeof document === "undefined") return;
+  if (previous.name === "Unnamed Cat" && cat.name !== previous.name) {
+    void confetti({ particleCount: 50, spread: 100, origin: { y: 0.7 }, zIndex: 1000, scalar: 0.9 });
+  }
+
+  const happy = (state: CatStatePayload) =>
+    state.energy === 10 && state.happiness === 10 && state.cleanliness === 10;
+  if (!happy(previous) && happy(cat)) {
+    const heart = confetti.shapeFromText({ text: "❤️", scalar: 2 });
+    void confetti({
+      scalar: 2,
+      particleCount: 10,
+      flat: true,
+      gravity: 0.5,
+      spread: 120,
+      origin: { y: 0.7 },
+      zIndex: 1000,
+      shapes: [heart],
+    });
+  }
 }
 
 export const useAppStore = create<AppState>((set, get) => {
+  let pending: AbortController | undefined;
+  let messageTimer: ReturnType<typeof setTimeout> | undefined;
   const initialScheme = getInitialScheme();
   syncSchemeWithDocument(initialScheme);
+
+  function showCat(cat: CatStatePayload) {
+    const previous = get().cat;
+    set({ cat });
+    celebrate(previous, cat);
+  }
 
   return {
     scheme: initialScheme,
@@ -87,113 +84,45 @@ export const useAppStore = create<AppState>((set, get) => {
       syncSchemeWithDocument(scheme);
       set({ scheme });
     },
-    threadId: null,
-    setThreadId: (threadId) => {
-      const previousId = get().threadId;
-      if (previousId === threadId) {
-        return;
-      }
-      clearSpeechTimer();
-      clearFlashTimer();
-      set({ threadId, speech: null, flashMessage: null });
-      void get().refreshCat(threadId ?? null);
-    },
     cat: DEFAULT_CAT_STATE,
-    applyCatUpdate: (update) => {
-      const prev = get().cat
-      if (prev.name === "Unnamed Cat" && update.name !== prev.name) {
-        celebrateReveal();
-      }
-
-      if (
-        (prev.energy < 10 || prev.happiness < 10 || prev.cleanliness < 10) &&
-        (update.energy === 10 && update.happiness === 10 && update.cleanliness === 10)) {
-        const heart = confetti.shapeFromText({ text: '❤️', scalar: 2 });
-        void confetti({
-          scalar: 2,
-          particleCount: 10,
-          flat: true,
-          gravity: 0.5,
-          spread: 120,
-          origin: { y: 0.7 },
-          zIndex: 1000,
-          shapes: [heart],
-        });
-      }
-
-      set((state) => ({
-        cat: {
-          ...state.cat,
-          ...update,
-          updatedAt: update.updatedAt ?? new Date().toISOString(),
-        },
-      }));
-    },
-    refreshCat: async (overrideId) => {
-      const id = overrideId ?? get().threadId;
-      if (!id) {
-        set({
-          cat: {
-            ...DEFAULT_CAT_STATE,
-            threadId: null,
-            updatedAt: new Date().toISOString(),
-          },
-        });
-        return;
-      }
-      try {
-        const response = await fetch(`${CAT_STATE_API_URL}/${encodeURIComponent(id)}`);
-        if (!response.ok) {
-          throw new Error(`Failed to load cat state (${response.status})`);
-        }
-        const data = (await response.json()) as { cat?: CatStatePayload };
-        if (data?.cat) {
-          const prev = get().cat
-          if (prev.name === "Unnamed Cat" && data.cat.name !== prev.name) {
-            celebrateReveal();
-          }
-
-          set({ cat: data.cat });
-          return data.cat;
-        }
-      } catch (error) {
-        console.error("Failed to fetch cat state", error);
-      }
-    },
     speech: null,
-    setSpeech: (payload) => {
-      const speechPayload: SpeechState =
-        payload ? { ...payload, id: Date.now() } : null;
-
-      clearSpeechTimer();
-      clearFlashTimer();
-      set({ speech: speechPayload, flashMessage: null });
-
-      if (!speechPayload) {
-        return;
-      }
-
-      speechTimer = setTimeout(() => {
-        set({ speech: null });
-        speechTimer = null;
-      }, SPEECH_TIMEOUT_MS);
-    },
     flashMessage: null,
-    setFlashMessage: (message) => {
-      if (!message) {
-        clearFlashTimer();
-        set({ flashMessage: null });
+    setThreadId: async (threadId) => {
+      if (get().cat.threadId === threadId) return;
+      pending?.abort();
+      clearTimeout(messageTimer);
+      set({ cat: { ...DEFAULT_CAT_STATE, threadId }, speech: null, flashMessage: null });
+      if (!threadId) return;
+
+      pending = new AbortController();
+      const { signal } = pending;
+      try {
+        const url = `${CAT_STATE_API_URL}/${encodeURIComponent(threadId)}`;
+        const response = await fetch(url, { signal });
+        if (!response.ok) throw new Error(`Failed to load cat state (${response.status})`);
+        const { cat } = (await response.json()) as { cat?: CatStatePayload };
+        if (!signal.aborted && cat?.threadId === threadId) showCat(cat);
+      } catch (error) {
+        if (!signal.aborted) console.error("Failed to fetch cat state", error);
+      }
+    },
+    onEffect: ({ name, data = {} }) => {
+      const cat = data.state as CatStatePayload | undefined;
+      if (!cat?.threadId || cat.threadId !== get().cat.threadId) return;
+
+      if (name === "update_cat_status") {
+        // The server sent the full cat, so an earlier load is now obsolete.
+        pending?.abort();
+        showCat(cat);
+        if (typeof data.flash !== "string" || !data.flash) return;
+        set({ flashMessage: data.flash, speech: null });
+      } else if (name === "cat_say" && typeof data.message === "string" && data.message) {
+        set({ speech: { message: data.message, id: Date.now() }, flashMessage: null });
+      } else {
         return;
       }
-
-      clearFlashTimer();
-      clearSpeechTimer();
-      set({ flashMessage: message, speech: null });
-
-      flashTimer = setTimeout(() => {
-        set({ flashMessage: null });
-        flashTimer = null;
-      }, FLASH_TIMEOUT_MS);
+      clearTimeout(messageTimer);
+      messageTimer = setTimeout(() => set({ speech: null, flashMessage: null }), 10_000);
     },
   };
 });

@@ -79,7 +79,7 @@ fi
 ### Fire-and-forget client effects
 
 - **Cat Lounge**:
-  - Client effects `update_cat_status` and `cat_say` are invoked by server tools to sync UI state and surface speech bubbles; handled via `onEffect` in [ChatKitPanel.tsx](examples/cat-lounge/frontend/src/components/ChatKitPanel.tsx).
+  - The [store](examples/cat-lounge/frontend/src/store/useAppStore.ts) handles `update_cat_status` and `cat_say` effects for the active thread.
 - **Metro Map**:
   - Client effect `location_select_mode` is streamed within the server action handler ([server.py](examples/metro-map/backend/app/server.py)) after a line is chosen and updates the metro map canvas ([ChatKitPanel.tsx](examples/metro-map/frontend/src/components/ChatKitPanel.tsx)).
   - Client effect `add_station` is streamed by the agent after map updates to immediately sync the canvas and focus the newly created stop ([metro_map_agent.py](examples/metro-map/backend/app/agents/metro_map_agent.py), [ChatKitPanel.tsx](examples/metro-map/frontend/src/components/ChatKitPanel.tsx)).
@@ -113,8 +113,7 @@ fi
 ### Widgets with actions
 
 - **Cat Lounge**:
-  - Server tool `suggest_cat_names` streams a widget with action configs that specify `cats.select_name` and `cats.more_names` client-handled actions.
-  - When the user clicks the widget, these actions are handled with the `handleWidgetAction` callback in [ChatKitPanel.tsx](examples/cat-lounge/frontend/src/components/ChatKitPanel.tsx).
+  - The [name suggestions widget](examples/cat-lounge/backend/app/widgets/cat_name_suggestions.widget) sends `cats.select_name` to the server. For `cats.more_names`, [ChatKitPanel.tsx](examples/cat-lounge/frontend/src/components/ChatKitPanel.tsx) sends a new user message.
 - **Customer Support**:
   - Flight and meal widgets stream with action payloads (`flight.select`, `support.set_meal_preference`) to capture choices before booking, built from `.widget` templates ([flight_options.py](examples/customer-support/backend/app/flight_options.py), [meal_preferences.py](examples/customer-support/backend/app/meal_preferences.py), [support_agent.py](examples/customer-support/backend/app/support_agent.py)).
 - **News Guide**:
@@ -126,8 +125,7 @@ fi
 ### Server-handled widget actions
 
 - **Cat Lounge**:
-  - The `cats.select_name` action is also handled server-side to reflect updates to data and stream back an updated version of the name suggestions widget in [server.py](examples/cat-lounge/backend/app/server.py).
-  - It is invoked using `chatkit.sendAction()` from `handleWidgetAction` callback in [ChatKitPanel.tsx](examples/cat-lounge/frontend/src/components/ChatKitPanel.tsx).
+  - [server.py](examples/cat-lounge/backend/app/server.py) saves the selected name, updates the widget and sends the saved cat back in an `update_cat_status` effect. The dashboard can show the name immediately without fetching the cat again.
 - **Customer Support**:
   - Action handlers persist bookings, meals, upsells, and rebooks; lock widgets; log hidden context; and refresh the profile when users click `flight.select`, `support.set_meal_preference`, `booking.*`, `upsell.*`, or `rebook.select_option` ([server.py](examples/customer-support/backend/app/server.py)).
 - **News Guide**:

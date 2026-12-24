@@ -20,7 +20,7 @@ Virtual cat caretaker demo built with ChatKit (FastAPI backend + Vite/React fron
 ## Features
 
 - Server tools to read and mutate per-thread cat state: `get_cat_status`, `feed_cat`, `play_with_cat`, `clean_cat`, `set_cat_name`, `speak_as_cat`.
-- Name suggestion workflow with a selectable widget and client-handled actions (`cats.select_name`, `cats.more_names`) plus server reconciliation for chosen names.
+- A name picker with a server action to save the choice (`cats.select_name`) and a client action to request more ideas (`cats.more_names`).
 - Profile card widget (`show_cat_profile`) streamed from the server with presentation-only content.
 - One-way client effects (`update_cat_status`, `cat_say`) are streamed from the server to keep the UI stats in sync and surface speech bubbles after each server tool invocation.
 - Hidden context tags track recent actions (<FED_CAT>, <PLAYED_WITH_CAT>, <CLEANED_CAT>, <CAT_NAME_SELECTED>) so the agent remembers what already happened.
