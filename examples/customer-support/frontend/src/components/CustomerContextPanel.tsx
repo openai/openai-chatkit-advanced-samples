@@ -1,6 +1,6 @@
 import { Mail, Phone } from "lucide-react";
 import clsx from "clsx";
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
 import type { CustomerProfile } from "../hooks/useCustomerContext";
@@ -39,7 +39,11 @@ export function CustomerContextPanel({
   chatkit,
 }: CustomerContextPanelProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const pendingPhoto = useRef<AbortController | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
+
+  // Home remounts the panel when the conversation changes.
+  useLayoutEffect(() => () => pendingPhoto.current?.abort(), []);
 
   if (loading && !profile) {
     return (
@@ -92,69 +96,37 @@ export function CustomerContextPanel({
     );
   }
 
-  const inspirationDestinations = DEFAULT_DESTINATIONS;
-
-  const attachDestinationImage = async (
-    destination: BookingDestinationCard
-  ) => {
+  const attachPhoto = async (source: BookingDestinationCard | File) => {
+    pendingPhoto.current?.abort();
     if (!chatkit) {
       setUploadError("Open the chat to attach inspiration.");
       return;
     }
+    const request = new AbortController();
+    pendingPhoto.current = request;
+    const { signal } = request;
     setUploadError(null);
     try {
-      const file = await imageUrlToFile(
-        destination.preview_data_url ?? destination.image_url,
-        `${destination.name}.webp`
-      );
+      const file = source instanceof File ? source : await destinationPhoto(source, signal);
+      if (signal.aborted) return;
+      if (!Object.hasOwn(IMAGE_ATTACHMENT_ACCEPT, file.type)) {
+        setUploadError("Choose a PNG, JPEG or WebP image.");
+        return;
+      }
       if (file.size > MAX_UPLOAD_BYTES) {
-        setUploadError(
-          `Choose an image up to ${MAX_UPLOAD_SIZE_MB} MB.`
-        );
+        setUploadError(`Choose an image up to ${MAX_UPLOAD_SIZE_MB} MB.`);
         return;
       }
       await chatkit.setComposerValue({
-        text: `Let's explore flights to ${destination.name}.`,
-        files: [file]
+        text: source instanceof File
+          ? "Book a flight to this destination."
+          : `Let's explore flights to ${source.name}.`,
+        files: [file],
       });
-      await chatkit.focusComposer();
-    } catch (err) {
-      const message =
-        err instanceof Error
-          ? err.message
-          : "Unable to attach that destination.";
-      setUploadError(message);
-    }
-  };
-
-  const handleCustomUpload = async (file: File) => {
-    if (!Object.hasOwn(IMAGE_ATTACHMENT_ACCEPT, file.type)) {
-      setUploadError("Choose a PNG, JPEG or WebP image.");
-      return;
-    }
-    if (file.size > MAX_UPLOAD_BYTES) {
-      setUploadError(
-        `Choose an image up to ${MAX_UPLOAD_SIZE_MB} MB.`
-      );
-      return;
-    }
-    if (!chatkit) {
-      setUploadError("Open the chat to attach inspiration.");
-      return;
-    }
-    setUploadError(null);
-    try {
-      await chatkit.setComposerValue({
-        text: "Book a flight to this destination.",
-        files: [file]
-      });
-      await chatkit.focusComposer();
-    } catch (uploadErr) {
-      const message =
-        uploadErr instanceof Error
-          ? uploadErr.message
-          : "Unable to attach that photo.";
-      setUploadError(message);
+      if (!signal.aborted) await chatkit.focusComposer();
+    } catch (error) {
+      if (signal.aborted) return;
+      setUploadError(error instanceof Error ? error.message : "Unable to attach that photo.");
     }
   };
 
@@ -217,9 +189,9 @@ export function CustomerContextPanel({
         {bodyContent}
         {view === "overview" ? (
           <DestinationIdeasShelf
-            destinations={inspirationDestinations}
+            destinations={DEFAULT_DESTINATIONS}
             uploadError={uploadError}
-            onAttachDestination={attachDestinationImage}
+            onAttachDestination={attachPhoto}
             fileInputRef={fileInputRef}
           />
         ) : null}
@@ -234,7 +206,7 @@ export function CustomerContextPanel({
           if (!file) {
             return;
           }
-          void handleCustomUpload(file);
+          void attachPhoto(file);
           event.target.value = "";
         }}
       />
@@ -242,10 +214,11 @@ export function CustomerContextPanel({
   );
 }
 
-async function imageUrlToFile(url: string, filename: string): Promise<File> {
-  const response = await fetch(url);
+async function destinationPhoto(destination: BookingDestinationCard, signal: AbortSignal) {
+  const url = destination.preview_data_url ?? destination.image_url;
+  const response = await fetch(url, { signal });
   if (!response.ok) throw new Error("Unable to load the destination photo.");
   const blob = await response.blob();
   const mimeType = blob.type || "image/webp";
-  return new File([blob], filename, { type: mimeType });
+  return new File([blob], `${destination.name}.webp`, { type: mimeType });
 }
