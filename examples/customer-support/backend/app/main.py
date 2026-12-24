@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+from collections.abc import AsyncGenerator
 from typing import Any
 
 from chatkit.server import StreamingResult
-from fastapi import Depends, FastAPI, HTTPException, Query, Request, status
-from fastapi.middleware.cors import CORSMiddleware
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import Response, StreamingResponse
+from starlette.datastructures import UploadFile
+from starlette.formparsers import MultiPartException, MultiPartParser
 from starlette.responses import JSONResponse
 
 from .server import CustomerSupportServer, create_chatkit_server
@@ -13,13 +15,6 @@ from .server import CustomerSupportServer, create_chatkit_server
 DEFAULT_THREAD_ID = "demo_default_thread"
 
 app = FastAPI(title="ChatKit Customer Support API")
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
 
 customer_support_server: CustomerSupportServer = create_chatkit_server()
 
@@ -41,6 +36,38 @@ async def chatkit_endpoint(
     return JSONResponse(result)
 
 
+async def _read_upload(request: Request, limit: int) -> bytes:
+    multipart = request.headers.get("content-type", "").lower().startswith("multipart/form-data")
+
+    async def chunks() -> AsyncGenerator[bytes, None]:
+        # Allow a little space for the multipart headers and boundary.
+        remaining = limit + (16 * 1024 if multipart else 0)
+        async for chunk in request.stream():
+            remaining -= len(chunk)
+            if remaining < 0:
+                raise HTTPException(413, "Attachment exceeds the upload limit.")
+            yield chunk
+
+    if not multipart:
+        data = bytearray()
+        async for chunk in chunks():
+            data.extend(chunk)
+        return bytes(data)
+
+    parser = MultiPartParser(request.headers, chunks(), max_files=1, max_fields=0)
+    try:
+        form = await parser.parse()
+    except MultiPartException as exc:
+        raise HTTPException(400, "Invalid multipart upload.") from exc
+    try:
+        file = form.get("file")
+        if not isinstance(file, UploadFile):
+            raise HTTPException(400, "Expected a file field.")
+        return await file.read(limit + 1)
+    finally:
+        await form.close()
+
+
 @app.api_route(
     "/support/attachments/{attachment_id}/upload",
     methods=["POST", "PUT"],
@@ -51,31 +78,11 @@ async def upload_attachment(
     request: Request,
     server: CustomerSupportServer = Depends(get_server),
 ) -> dict[str, Any]:
-    content_type = request.headers.get("content-type", "").lower()
-    data: bytes | None = None
-
-    if content_type.startswith("multipart/form-data"):
-        form = await request.form()
-        file = form.get("file")
-        if file is None or not hasattr(file, "read"):
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Multipart uploads must include a 'file' field.",
-            )
-        data = await file.read()  # type: ignore[call-arg]
-    else:
-        data = await request.body()
-
-    if not data:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Attachment payload is required.",
-        )
-
+    data = await _read_upload(request, server.attachment_uploader.max_bytes)
     attachment = await server.attachment_uploader.write_file(
         attachment_id, data, {"request": request}
     )
-    return attachment.model_dump()
+    return attachment.model_dump(mode="json")
 
 
 @app.get(
@@ -95,8 +102,8 @@ async def download_attachment(
         media_type=attachment.mime_type,
         headers={
             "Cache-Control": "private, max-age=600",
-            "Content-Disposition": f'inline; filename="{attachment.name}"',
-            "Access-Control-Allow-Origin": "*",
+            "Content-Disposition": "inline",
+            "X-Content-Type-Options": "nosniff",
         },
     )
 

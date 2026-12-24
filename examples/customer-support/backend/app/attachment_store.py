@@ -11,11 +11,17 @@ from chatkit.types import (
     ImageAttachment,
 )
 from fastapi import HTTPException, status
+from pydantic import AnyUrl
 from starlette.requests import Request
 
 from .memory_store import MemoryStore
 
 MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024
+IMAGE_SIGNATURES = {
+    "image/png": b"\x89PNG\r\n\x1a\n",
+    "image/jpeg": b"\xff\xd8\xff",
+    "image/webp": b"RIFF",
+}
 
 
 class LocalAttachmentStore(AttachmentStore[dict[str, Any]]):
@@ -50,7 +56,6 @@ class LocalAttachmentStore(AttachmentStore[dict[str, Any]]):
             upload_descriptor=AttachmentUploadDescriptor(url=upload_url, method="POST"),
             preview_url=preview_url,
         )
-        self._files.pop(attachment_id, None)
         return attachment
 
     async def delete_attachment(self, attachment_id: str, context: dict[str, Any]) -> None:
@@ -64,15 +69,22 @@ class LocalAttachmentStore(AttachmentStore[dict[str, Any]]):
     ) -> Attachment:
         self._validate_size(len(data))
         attachment = await self._load_attachment_or_404(attachment_id, context)
+        if attachment.upload_descriptor is None:
+            raise HTTPException(409, "This attachment has already been uploaded.")
+        mime = attachment.mime_type
+        if not data.startswith(IMAGE_SIGNATURES[mime]) or (
+            mime == "image/webp" and data[8:12] != b"WEBP"
+        ):
+            raise HTTPException(415, "Image header does not match the selected format.")
+
         self._files[attachment_id] = data
-        # Use data URL previews to avoid mixed-content / private-network issues
-        mime_type = getattr(attachment, "mime_type", "image/jpeg")
         encoded = base64.b64encode(data).decode("ascii")
-        preview_url = "data:" + mime_type + ";base64," + encoded
-        if attachment.upload_descriptor is not None:
-            attachment = attachment.model_copy(update={"upload_descriptor": None})
-        if getattr(attachment, "preview_url", None) != preview_url:
-            attachment = attachment.model_copy(update={"preview_url": preview_url})
+        attachment = attachment.model_copy(
+            update={
+                "upload_descriptor": None,
+                "preview_url": AnyUrl(f"data:{mime};base64,{encoded}"),
+            }
+        )
         await self.store.save_attachment(attachment, context=context)
         return attachment
 
@@ -91,16 +103,15 @@ class LocalAttachmentStore(AttachmentStore[dict[str, Any]]):
         return str(request.url_for(route_name, attachment_id=attachment_id))
 
     def _validate_mime_type(self, mime_type: str) -> None:
-        if not mime_type.startswith("image/"):
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Only image attachments are supported in this demo.",
-            )
+        if mime_type not in IMAGE_SIGNATURES:
+            raise HTTPException(415, "Choose a PNG, JPEG or WebP image.")
 
     def _validate_size(self, size: int) -> None:
+        if size <= 0:
+            raise HTTPException(400, "Attachment payload is required.")
         if size > self.max_bytes:
             raise HTTPException(
-                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                status_code=status.HTTP_413_CONTENT_TOO_LARGE,
                 detail="Attachments are limited to 5 MB in this demo.",
             )
 

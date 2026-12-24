@@ -32,7 +32,7 @@ export function DestinationIdeasShelf({
           Upload inspiration
         </button>
         <p className="w-full text-xs text-slate-500 dark:text-slate-400">
-          PNG or JPG up to {MAX_UPLOAD_SIZE_MB}MB
+          PNG, JPEG or WebP up to {MAX_UPLOAD_SIZE_MB} MB
         </p>
       </div>
       {uploadError ? (
