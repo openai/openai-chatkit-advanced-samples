@@ -11,7 +11,7 @@ export function FlightsList({ segments }: FlightsListProps) {
   return (
     <section className="rounded-3xl border border-slate-200 bg-white/80 p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900/70">
       <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-        Upcoming flights
+        Itinerary
       </h3>
       <div className="mt-4 space-y-3">
         {segments.map((segment) => (

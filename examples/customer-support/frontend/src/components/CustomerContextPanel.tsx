@@ -10,6 +10,7 @@ import { DEFAULT_DESTINATIONS } from "../lib/destinations";
 import { IMAGE_ATTACHMENT_ACCEPT, MAX_UPLOAD_BYTES, MAX_UPLOAD_SIZE_MB } from "../lib/uploads";
 import { DestinationIdeasShelf } from "./customer-context/DestinationIdeasShelf";
 import { LoyaltyView } from "./customer-context/LoyaltyView";
+import { formatDate } from "./customer-context/utils";
 import { TripsView } from "./customer-context/TripsView";
 
 type CustomerContextPanelProps = {
@@ -84,7 +85,7 @@ export function CustomerContextPanel({
         </header>
         <div className="flex flex-1 items-center justify-center">
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            Start a chat to load the traveller&apos;s account context.
+            Start a chat to load the traveler&apos;s account context.
           </p>
         </div>
       </section>
@@ -162,7 +163,7 @@ export function CustomerContextPanel({
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <p className="text-xs uppercase tracking-[0.25em] text-blue-500 dark:text-blue-300">
-            Concierge customer
+            Demo · {formatDate(profile.scenario_date)}
           </p>
           <h2 className="text-2xl font-semibold text-slate-800 dark:text-slate-100">
             {profile.name}

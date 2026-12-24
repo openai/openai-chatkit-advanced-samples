@@ -35,9 +35,6 @@ class FlightSegment:
     def change_seat(self, new_seat: str) -> None:
         self.seat = new_seat
 
-    def to_dict(self) -> Dict[str, Any]:
-        return asdict(self)
-
 
 @dataclass(slots=True)
 class LoyaltyProgress:
@@ -52,6 +49,7 @@ class LoyaltyProgress:
 
 @dataclass(slots=True)
 class CustomerProfile:
+    scenario_date: str
     customer_id: str
     name: str
     loyalty_status: str
@@ -76,8 +74,7 @@ class CustomerProfile:
 
     def to_dict(self) -> Dict[str, Any]:
         data = asdict(self)
-        data["segments"] = [segment.to_dict() for segment in self.segments]
-        data["loyalty_progress"] = asdict(self.loyalty_progress)
+        del data["booked_widget_ids"]
         return data
 
 
@@ -109,6 +106,7 @@ class AirlineStateManager:
             ),
         ]
         profile = CustomerProfile(
+            scenario_date="2025-10-01",
             customer_id="cus_98421",
             name="Jordan Miles",
             loyalty_status="Aviator Gold",

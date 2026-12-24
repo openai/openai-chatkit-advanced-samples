@@ -82,8 +82,8 @@ const LOYALTY_PROMPTS: StartScreenPrompt[] = [
     icon: "chart",
   },
   {
-    label: "Upgrade offers",
-    prompt: "Surface any upgrade or lounge offers we should mention today.",
+    label: "Upgrades and lounges",
+    prompt: "Which upgrade and lounge benefits come with my status?",
     icon: "sparkle-double",
   },
 ];

@@ -48,9 +48,8 @@ export default function Home({ scheme, onThemeChange }: HomeProps) {
               Airline customer support workspace
             </h1>
             <p className="max-w-3xl text-sm text-slate-600 dark:text-slate-300">
-              Chat with the concierge on the left. Use the tabs below to switch
-              between overview details, trips, and loyalty, while the agent
-              keeps everything up to date.
+              Ask the concierge to change a seat or choose a meal. Open Trips to
+              check the itinerary or Loyalty to see progress toward Platinum.
             </p>
           </div>
           <ThemeToggle value={scheme} onChange={onThemeChange} />

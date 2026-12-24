@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import io
+import json
 import logging
 import random
 from datetime import datetime
@@ -79,27 +80,10 @@ def _offered_on_list(sender: WidgetItem, action: Action[str, Any]) -> bool:
 
 def _profile_to_input_item(profile: CustomerProfile) -> EasyInputMessageParam:
     """Render the customer profile into a single agent input message."""
-    segments = [
-        f"- {segment.description} ({segment.status}) segment_id={segment.segment_id}"
-        for segment in profile.segments
-    ]
-    summary = "\n".join(segments)
-    timeline = profile.timeline[:3]
-    recent = "\n".join(f"  * {entry['entry']} ({entry['timestamp']})" for entry in timeline)
-    content = (
-        "<CUSTOMER_PROFILE>\n"
-        f"Name: {profile.name} ({profile.loyalty_status})\n"
-        f"Loyalty ID: {profile.loyalty_id}\n"
-        f"Contact: {profile.email}, {profile.phone}\n"
-        f"Checked Bags: {profile.bags_checked}\n"
-        f"Meal Preference: {profile.meal_preference or 'Not set'}\n"
-        f"Special Assistance: {profile.special_assistance or 'None'}\n"
-        "Upcoming Segments:\n"
-        f"{summary}\n"
-        "Recent Service Timeline:\n"
-        f"{recent or '  * No service actions recorded yet.'}\n"
-        "</CUSTOMER_PROFILE>"
-    )
+    # Share the panel's facts and keep only the three most recent service actions.
+    data = profile.to_dict()
+    data["timeline"] = [entry["entry"] for entry in profile.timeline[:3]]
+    content = f"<CUSTOMER_PROFILE>\n{json.dumps(data, ensure_ascii=False)}\n</CUSTOMER_PROFILE>"
 
     return EasyInputMessageParam(
         type="message",
