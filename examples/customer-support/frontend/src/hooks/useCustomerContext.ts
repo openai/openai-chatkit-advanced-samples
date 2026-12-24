@@ -3,6 +3,7 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { SUPPORT_CUSTOMER_URL } from "../lib/config";
 
 export type FlightSegment = {
+  segment_id: string;
   flight_number: string;
   date: string;
   origin: string;

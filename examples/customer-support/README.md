@@ -6,7 +6,7 @@ Deliver airline-quality support with a ChatKit-powered workflow. This example pa
 - FastAPI service that streams responses from an OpenAI Agent trained on airline tooling.
 - ChatKit Web Component embedded in a React app with a context-rich side panel.
 - Chat composer dictation (speech-to-text) so you can talk your prompts instead of typing.
-- Tools for seat changes, trip cancellations, and itinerary updates that sync with the UI in real time.
+- Tools for seat changes, confirmed flight cancellations, and itinerary updates that sync with the UI in real time.
 
 ## Prerequisites
 - Python 3.11+
@@ -60,7 +60,7 @@ When you need to test remote-access scenarios ahead of launch, temporarily expos
 Open the printed URL and experiment with prompts such as:
 
 - `Can you move me to seat 14C on flight OA476?`
-- `I need to cancel my trip and request a refund.`
+- `I need to cancel flight OA476 on October 2.` Choose **Cancel this flight** or **Keep this flight** on the confirmation card. Each card covers one segment. The demo does not process refunds.
 - `Add one more checked bag to my reservation.`
 
 The agent invokes the appropriate tools and the timeline updates automatically in the side panel.

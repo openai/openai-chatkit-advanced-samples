@@ -20,6 +20,7 @@ from chatkit.types import (
     ClientEffectEvent,
     HiddenContextItem,
     ThreadItemDoneEvent,
+    ThreadItemReplacedEvent,
     ThreadItemUpdated,
     ThreadMetadata,
     ThreadStreamEvent,
@@ -38,6 +39,11 @@ from pydantic import ValidationError
 
 from .airline_state import AirlineStateManager, CustomerProfile
 from .attachment_store import LocalAttachmentStore
+from .flight_cancellation import (
+    CANCELLATION_ACTION,
+    CancellationDecision,
+    cancellation_card,
+)
 from .flight_options import (
     FLIGHT_SELECT_ACTION_TYPE,
     FlightOption,
@@ -77,11 +83,7 @@ ActionHandler = Callable[
 def _profile_to_input_item(profile: CustomerProfile) -> EasyInputMessageParam:
     """Render the customer profile into a single agent input message."""
     segments = [
-        (
-            f"- {segment.flight_number} {segment.origin}->"
-            f"{segment.destination}"
-            f" on {segment.date} seat {segment.seat} ({segment.status})"
-        )
+        f"- {segment.description} ({segment.status}) segment_id={segment.segment_id}"
         for segment in profile.segments
     ]
     summary = "\n".join(segments)
@@ -135,6 +137,7 @@ class CustomerSupportServer(ChatKitServer[dict[str, Any]]):
         )
         self._action_handlers: dict[str, ActionHandler] = {
             SET_MEAL_PREFERENCE_ACTION_TYPE: (self._handle_meal_preference_action),
+            CANCELLATION_ACTION: self._handle_cancellation,
             FLIGHT_SELECT_ACTION_TYPE: self._handle_flight_select_action,
             BOOKING_CONFIRM_ACTION_TYPE: self._handle_booking_confirm_action,
             BOOKING_MODIFY_ACTION_TYPE: self._handle_booking_modify_action,
@@ -161,6 +164,53 @@ class CustomerSupportServer(ChatKitServer[dict[str, Any]]):
 
         async for event in handler(thread, action, sender, context):
             yield event
+
+    async def _handle_cancellation(
+        self,
+        thread: ThreadMetadata,
+        action: Action[str, Any],
+        sender: WidgetItem | None,
+        context: dict[str, Any],
+    ) -> AsyncIterator[ThreadStreamEvent]:
+        if sender is None or sender.thread_id != thread.id:
+            return
+        if self.agent_state.is_widget_consumed(thread.id, sender.id):
+            return
+
+        try:
+            decision = CancellationDecision.model_validate(action.payload)
+            segment = self.agent_state.scheduled_segment(thread.id, decision.segment_id)
+        except ValueError:
+            yield ThreadItemDoneEvent(
+                item=self._assistant_message(
+                    thread, "I couldn't verify that flight. Please check your itinerary.", context
+                )
+            )
+            return
+
+        # Bind the click to the server-stored card, including the departure time
+        # and seat the traveller saw. A changed itinerary needs a new confirmation.
+        expected = cancellation_card(segment).model_dump(exclude_unset=True, exclude_none=True)
+        if sender.widget.model_dump(exclude_unset=True, exclude_none=True) != expected:
+            yield ThreadItemDoneEvent(
+                item=self._assistant_message(
+                    thread,
+                    "This confirmation no longer matches. Please request a new one.",
+                    context,
+                )
+            )
+            return
+
+        if decision.choice == "cancel":
+            message = self.agent_state.cancel_segment(thread.id, segment.segment_id)
+        else:
+            message = f"Kept {segment.description}."
+        self.agent_state.mark_widget_consumed(thread.id, sender.id)
+        receipt = cancellation_card(segment, receipt=message)
+        yield ThreadItemReplacedEvent(
+            item=sender.model_copy(update={"widget": receipt, "copy_text": message})
+        )
+        yield self._profile_effect(thread.id)
 
     async def _handle_meal_preference_action(
         self,

@@ -16,7 +16,7 @@ export function FlightsList({ segments }: FlightsListProps) {
       <div className="mt-4 space-y-3">
         {segments.map((segment) => (
           <article
-            key={segment.flight_number}
+            key={segment.segment_id}
             className="rounded-2xl border border-slate-200/70 bg-white/90 p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md dark:border-slate-800/70 dark:bg-slate-900/70"
           >
             <div className="flex flex-wrap items-center justify-between gap-3">
