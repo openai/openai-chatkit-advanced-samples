@@ -130,7 +130,7 @@ fi
 - **Cat Lounge**:
   - [server.py](examples/cat-lounge/backend/app/server.py) saves the selected name, updates the widget and sends the saved cat back in an `update_cat_status` effect. The dashboard can show the name immediately without fetching the cat again.
 - **Customer Support**:
-  - Action handlers persist bookings, meals, upsells, and rebooks; lock widgets; log hidden context; and refresh the profile when users click `flight.select`, `support.set_meal_preference`, `booking.*`, `upsell.*`, or `rebook.select_option` ([server.py](examples/customer-support/backend/app/server.py)).
+  - The server checks each choice against the saved widget before it schedules a flight, records a meal preference, or confirms a cancellation. It replaces the card and sends the updated itinerary to the panel ([server.py](examples/customer-support/backend/app/server.py)).
 - **News Guide**:
   - The `view_event_details` action is processed server-side to update the timeline widget with expanded descriptions without a round trip to the model ([server.py](examples/news-guide/backend/app/server.py)).
 - **Metro Map**:

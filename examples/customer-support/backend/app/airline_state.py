@@ -150,17 +150,14 @@ class AirlineStateManager:
             self._states[thread_id] = self._create_default_state()
         return self._states[thread_id]
 
-    def change_seat(self, thread_id: str, flight_number: str, seat: str) -> str:
+    def change_seat(self, thread_id: str, segment_id: str, seat: str) -> str:
         profile = self.get_profile(thread_id)
         if not self._is_valid_seat(seat):
             raise ValueError("Seat must be a row number followed by a letter, for example 12C.")
 
-        segment = self._find_segment(profile, flight_number)
-        if segment is None:
-            raise ValueError(f"Flight {flight_number} is not on the customer's itinerary.")
-
+        segment = self.scheduled_segment(thread_id, segment_id)
         previous = segment.seat
-        segment.change_seat(seat.upper())
+        segment.change_seat(seat.strip().upper())
         profile.log(
             f"Seat changed on {segment.flight_number} from {previous} to {segment.seat}.",
             kind="success",
@@ -197,28 +194,6 @@ class AirlineStateManager:
         profile.special_assistance = note
         profile.log(f"Special assistance noted: {note}.", kind="info")
         return "Assistance request recorded. Airport staff will be notified."
-
-    def record_upgrade(self, thread_id: str, cabin: str, price_text: str) -> str:
-        profile = self.get_profile(thread_id)
-        profile.log(
-            f"Accepted {cabin} upgrade ({price_text}). We'll finalize payment at the airport.",
-            kind="info",
-        )
-        return f"{cabin} upgrade confirmed. {price_text} will be charged at ticketing."
-
-    def record_booking_hold(
-        self,
-        thread_id: str,
-        destination: str,
-        depart_label: str,
-        return_label: str,
-    ) -> str:
-        profile = self.get_profile(thread_id)
-        profile.log(
-            f"Placed hold for {destination}: {depart_label} / {return_label}.",
-            kind="success",
-        )
-        return f"Flights to {destination} are on hold: {depart_label} outbound and {return_label} return."
 
     def record_flight_booking(
         self,
@@ -279,28 +254,6 @@ class AirlineStateManager:
             f"and returning {return_date}."
         )
 
-    def rebook_segment(
-        self,
-        thread_id: str,
-        flight_number: str,
-        depart_time: str,
-        arrival_time: str,
-        note: str,
-    ) -> str:
-        profile = self.get_profile(thread_id)
-        segment = self._find_segment(profile, flight_number)
-        if segment is None:
-            raise ValueError(f"Flight {flight_number} is not on the customer's itinerary.")
-        previous_depart = segment.departure_time
-        previous_arrive = segment.arrival_time
-        segment.departure_time = depart_time
-        segment.arrival_time = arrival_time
-        profile.log(
-            f"Rebooked {flight_number} from {previous_depart}-{previous_arrive} to {depart_time}-{arrival_time} ({note}).",
-            kind="success",
-        )
-        return f"You're now set for {flight_number} departing at {depart_time}. I'll keep the seat assignment the same."
-
     def to_dict(self, thread_id: str) -> Dict[str, Any]:
         return self.get_profile(thread_id).to_dict()
 
@@ -312,11 +265,3 @@ class AirlineStateManager:
         row = seat[:-1]
         letter = seat[-1]
         return row.isdigit() and letter.isalpha()
-
-    @staticmethod
-    def _find_segment(profile: CustomerProfile, flight_number: str) -> FlightSegment | None:
-        flight_number = flight_number.upper().strip()
-        for segment in profile.segments:
-            if segment.flight_number.upper() == flight_number:
-                return segment
-        return None

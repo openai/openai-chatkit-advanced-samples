@@ -119,3 +119,13 @@ class CancellationTests(unittest.IsolatedAsyncioTestCase):
         self.second.departure_time = "11:30"
         await self.click(self.action, self.sender)
         self.assertEqual(self.second.status, "Scheduled")
+
+    async def test_seat_change_targets_one_scheduled_departure(self):
+        self.state.change_seat(self.thread.id, self.second.segment_id, " 14c ")
+        self.assertEqual((self.first.seat, self.second.seat), ("8A", "14C"))
+        self.state.cancel_segment(self.thread.id, self.second.segment_id)
+        before = self.profile.to_dict()
+        for invalid in ("OA917", self.second.segment_id):
+            with self.assertRaises(ValueError):
+                self.state.change_seat(self.thread.id, invalid, "5D")
+        self.assertEqual(self.profile.to_dict(), before)

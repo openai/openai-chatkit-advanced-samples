@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any, Literal
+from typing import Literal
 
 from chatkit.actions import Action
 from chatkit.widgets import WidgetRoot, WidgetTemplate
@@ -111,31 +111,6 @@ def generate_flight_options(
     ]
 
 
-def _serialize_option(option: FlightOption) -> dict[str, Any]:
-    """Return a template-friendly dict for a flight option."""
-
-    return {
-        "id": option.id,
-        "from_airport": option.from_airport,
-        "to_airport": option.to_airport,
-        "dep_time": option.dep_time,
-        "arr_time": option.arr_time,
-        "date_label": option.date_label,
-        "cabin": option.cabin,
-    }
-
-
-def describe_flight_option(option: FlightOption, request: FlightSearchRequest) -> str:
-    """Human-readable summary used in assistant replies and logs."""
-
-    return (
-        f"{option.cabin} {option.from_airport} → {option.to_airport} on "
-        f"{_format_date_label(request.depart_date)} departing "
-        f"{option.dep_time} (arrives {option.arr_time}); "
-        f"return on {request.return_date}"
-    )
-
-
 def build_flight_options_widget(
     options: list[FlightOption],
     request: FlightSearchRequest,
@@ -146,7 +121,7 @@ def build_flight_options_widget(
     """Render the flight picker widget with the .widget template."""
 
     payload = {
-        "options": [_serialize_option(option) for option in options],
+        "options": [option.model_dump() for option in options],
         "request": request.model_dump(mode="json"),
         "selectedId": selected_id,
         "leg": leg,
