@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "start": "concurrently --kill-others-on-fail --names backend,frontend \"npm run backend\" \"npm run frontend\"",
-    "frontend": "npm --prefix frontend ci && npm --prefix frontend run dev",
+    "frontend": "unset OPENAI_API_KEY && npm --prefix frontend ci --ignore-scripts && npm --prefix frontend run dev",
     "backend": "./scripts/run-backend.sh"
   },
   "devDependencies": {
