@@ -154,9 +154,10 @@ class ArticleStore:
         authors: dict[str, dict[str, Any]] = {}
         for article_id in self._order:
             record = self._articles[article_id]
-            if not record.author:
+            # Author tags pass this ID back to search_metadata_by_author.
+            author_slug = slugify(record.author) or record.author.strip().lower()
+            if not author_slug:
                 continue
-            author_slug = slugify(record.author)
             entry = authors.setdefault(
                 author_slug,
                 {"id": author_slug, "name": record.author, "articleCount": 0},
