@@ -50,6 +50,17 @@ class AuthorSearchTest(unittest.TestCase):
             with self.subTest(query=query):
                 self.assertEqual(self.ids(query), expected)
 
+    def test_listed_author_ids_find_their_own_articles(self):
+        authors = self.store.list_authors()
+        self.assertEqual(
+            [(entry["name"], entry["articleCount"]) for entry in authors],
+            [("Example Author", 1), ("例甲", 1), ("示例乙", 1)],
+        )
+        self.assertEqual(authors[0]["id"], "example-author")
+        for entry, expected in zip(authors, ["third", "first", "second"]):
+            with self.subTest(author=entry["name"]):
+                self.assertEqual(self.ids(entry["id"]), [expected])
+
     def test_partial_unicode_names_still_match_the_actual_author_text(self):
         for query, expected in (("甲", ["first"]), ("乙", ["second"])):
             with self.subTest(query=query):
