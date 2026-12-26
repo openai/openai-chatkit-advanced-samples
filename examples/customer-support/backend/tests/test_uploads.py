@@ -113,16 +113,14 @@ class UploadTests(unittest.TestCase):
         self.assertEqual(self.client.post(url, files={"file": large}).status_code, 413)
         self.assertEqual(self.client.put(url, content=PNG).status_code, 200)
 
-    def test_invalid_multipart_filename_allows_retry(self):
+    def test_multipart_parse_errors_allow_retry(self):
         url = self.create().json()["upload_descriptor"]["url"]
-        headers = {"Content-Type": "multipart/form-data; boundary=x; charset=idna"}
-        body = (
-            b'--x\r\nContent-Disposition: form-data; name="file"; filename="xn--"\r\n\r\n'
-            + PNG
-            + b"\r\n--x--\r\n"
-        )
-        self.assertEqual(self.client.post(url, headers=headers, content=body).status_code, 400)
-        self.assertEqual(self.client.post(url, content=PNG).status_code, 200)
+        files = [("file", PNG), ("file", PNG)]
+        self.assertEqual(self.client.post(url, files=files).status_code, 400)
+        # Which filenames raise UnicodeError depends on Python's codec version.
+        with patch("app.main.MultiPartParser.parse", side_effect=UnicodeError):
+            self.assertEqual(self.client.post(url, files={"file": PNG}).status_code, 400)
+        self.assertEqual(self.client.post(url, files={"file": PNG}).status_code, 200)
 
     def test_session_quota_counts_uploaded_bytes_and_releases_deleted_drafts(self):
         first = self.create(size=1).json()
