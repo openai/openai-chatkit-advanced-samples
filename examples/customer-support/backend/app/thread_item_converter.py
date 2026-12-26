@@ -13,9 +13,7 @@ class CustomerSupportThreadItemConverter(ThreadItemConverter):
     async def attachment_to_message_content(
         self, attachment: Attachment
     ) -> ResponseInputImageParam:
-        stored, _ = await self._attachment_store.read_file(attachment.id, context={})
-        if stored.type != "image" or not stored.preview_url:
-            raise ValueError("Expected an uploaded image.")
+        stored = await self._attachment_store.load_image(attachment.id, context={})
         return ResponseInputImageParam(
             type="input_image",
             image_url=str(stored.preview_url),

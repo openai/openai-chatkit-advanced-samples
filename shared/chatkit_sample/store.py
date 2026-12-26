@@ -16,7 +16,6 @@ class MemoryStore(Store[Context]):
         self.threads: dict[str, ThreadMetadata] = {}
         self.items: dict[str, list[ThreadItem]] = {}
         self.attachments: dict[str, Attachment] = {}
-        self.files: dict[str, bytes] = {}
         self.on_delete: Callable[[str], None] | None = None
 
     def generate_thread_id(self, context: Context) -> str:
@@ -96,7 +95,6 @@ class MemoryStore(Store[Context]):
 
     async def delete_attachment(self, attachment_id: str, context: Context) -> None:
         await self.load_attachment(attachment_id, context)
-        self.files.pop(attachment_id, None)
         del self.attachments[attachment_id]
 
 

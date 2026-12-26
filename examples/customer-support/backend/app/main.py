@@ -53,7 +53,9 @@ async def _read_upload(request: Request, limit: int) -> bytes:
         file = form.get("file")
         if not isinstance(file, UploadFile):
             raise HTTPException(400, "Expected a file field.")
-        return await file.read(limit + 1)
+        if file.size is None or file.size > limit:
+            raise HTTPException(413, "Attachment exceeds the upload limit.")
+        return await file.read(limit)
     finally:
         await form.close()
 
@@ -68,12 +70,12 @@ async def upload_attachment(
     request: Request,
     server: CustomerSupportServer = Depends(get_server),
 ) -> dict[str, Any]:
-    await server.store.load_attachment(attachment_id, {"request": request})
-    data = await _read_upload(request, server.attachment_uploader.max_bytes)
-    attachment = await server.attachment_uploader.write_file(
-        attachment_id, data, {"request": request}
-    )
-    return attachment.model_dump(mode="json")
+    context = {"request": request}
+    attachment = await server.store.load_attachment(attachment_id, context)
+    uploader = server.attachment_uploader
+    data = await _read_upload(request, uploader.upload_limit(attachment))
+    uploaded = await uploader.write_file(attachment_id, data, context)
+    return uploaded.model_dump(mode="json", context={"exclude_metadata": True})
 
 
 @app.get(
