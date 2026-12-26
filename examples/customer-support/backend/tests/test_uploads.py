@@ -1,14 +1,16 @@
 """Exercise the two-phase ChatKit upload flow without model calls."""
 
+import asyncio
 import base64
 import unittest
 from unittest.mock import patch
 
 from fastapi import HTTPException, Request
 from fastapi.testclient import TestClient
+from httpx import ASGITransport, AsyncClient
 
 from app.attachment_store import MAX_ATTACHMENT_BYTES
-from app.main import _read_upload, app
+from app.main import _read_upload, app, get_server
 from app.server import MAX_AUDIO_BYTES, CustomerSupportServer
 
 PNG_BASE64 = (
@@ -16,6 +18,13 @@ PNG_BASE64 = (
 )
 PNG = base64.b64decode(PNG_BASE64)
 PNG_URL = f"data:image/png;base64,{PNG_BASE64}"
+
+
+def create_photo(mime="image/png", size=len(PNG)):
+    return {
+        "type": "attachments.create",
+        "params": {"name": "東京.png", "mime_type": mime, "size": size},
+    }
 
 
 class UploadStreamTests(unittest.IsolatedAsyncioTestCase):
@@ -30,19 +39,52 @@ class UploadStreamTests(unittest.IsolatedAsyncioTestCase):
             await _read_upload(request, len(PNG))
         self.assertEqual(error.exception.status_code, 413)
 
+    async def test_concurrent_uploads_share_the_descriptor_and_quota_checks(self):
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://localhost"
+        ) as client:
+            first = (await client.post("/support/chatkit", json=create_photo())).json()
+            second = (await client.post("/support/chatkit", json=create_photo())).json()
+            url = first["upload_descriptor"]["url"]
+            with patch("app.attachment_store.MAX_SESSION_BYTES", len(PNG)):
+                responses = await asyncio.gather(
+                    client.put(url, content=PNG),
+                    client.post(url, files={"file": PNG}),
+                )
+                self.assertCountEqual([r.status_code for r in responses], [200, 409])
+                other = await client.put(second["upload_descriptor"]["url"], content=PNG)
+                self.assertEqual(other.status_code, 413)
+
+    async def test_download_lock_covers_sending_and_releases_on_disconnect(self):
+        server = CustomerSupportServer()
+        self.enterContext(patch.dict(app.dependency_overrides, {get_server: lambda: server}))
+        lock = server.attachment_uploader.download_lock
+
+        async def disconnect_on_download(scope, receive, send):
+            async def send_then_disconnect(message):
+                if scope["method"] == "GET" and message["type"] == "http.response.body":
+                    self.assertEqual(message["body"], PNG)
+                    self.assertTrue(lock.locked())
+                    raise asyncio.CancelledError
+                await send(message)
+
+            await app(scope, receive, send_then_disconnect)
+
+        transport = ASGITransport(app=disconnect_on_download)
+        async with AsyncClient(transport=transport, base_url="http://localhost") as client:
+            photo = (await client.post("/support/chatkit", json=create_photo())).json()
+            await client.post(photo["upload_descriptor"]["url"], content=PNG)
+            with self.assertRaises(asyncio.CancelledError):
+                await client.get(photo["preview_url"])
+            self.assertFalse(lock.locked())
+
 
 class UploadTests(unittest.TestCase):
     def setUp(self):
         self.client = self.enterContext(TestClient(app, base_url="http://localhost"))
 
     def create(self, mime="image/png", size=len(PNG)):
-        return self.client.post(
-            "/support/chatkit",
-            json={
-                "type": "attachments.create",
-                "params": {"name": "東京.png", "mime_type": mime, "size": size},
-            },
-        )
+        return self.client.post("/support/chatkit", json=create_photo(mime, size))
 
     def test_multipart_preview_and_download(self):
         attachment = self.create().json()
@@ -70,6 +112,17 @@ class UploadTests(unittest.TestCase):
         self.assertEqual(self.client.post(url, content=large).status_code, 413)
         self.assertEqual(self.client.post(url, files={"file": large}).status_code, 413)
         self.assertEqual(self.client.put(url, content=PNG).status_code, 200)
+
+    def test_invalid_multipart_filename_allows_retry(self):
+        url = self.create().json()["upload_descriptor"]["url"]
+        headers = {"Content-Type": "multipart/form-data; boundary=x; charset=idna"}
+        body = (
+            b'--x\r\nContent-Disposition: form-data; name="file"; filename="xn--"\r\n\r\n'
+            + PNG
+            + b"\r\n--x--\r\n"
+        )
+        self.assertEqual(self.client.post(url, headers=headers, content=body).status_code, 400)
+        self.assertEqual(self.client.post(url, content=PNG).status_code, 200)
 
     def test_session_quota_counts_uploaded_bytes_and_releases_deleted_drafts(self):
         first = self.create(size=1).json()

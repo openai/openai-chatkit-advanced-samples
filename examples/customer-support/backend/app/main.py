@@ -47,7 +47,7 @@ async def _read_upload(request: Request, limit: int) -> bytes:
     parser = MultiPartParser(request.headers, chunks(), max_files=1, max_fields=0)
     try:
         form = await parser.parse()
-    except MultiPartException as exc:
+    except (MultiPartException, ValueError) as exc:
         raise HTTPException(400, "Invalid multipart upload.") from exc
     try:
         file = form.get("file")
@@ -78,6 +78,15 @@ async def upload_attachment(
     return uploaded.model_dump(mode="json", context={"exclude_metadata": True})
 
 
+async def _download_server(
+    server: CustomerSupportServer = Depends(get_server),
+) -> AsyncGenerator[CustomerSupportServer, None]:
+    # Hold one decoded copy per session through the end of the response.
+    # Other reads and writes can continue while a download is in progress.
+    async with server.attachment_uploader.download_lock:
+        yield server
+
+
 @app.get(
     "/support/attachments/{attachment_id}/content",
     name="download_attachment",
@@ -85,7 +94,7 @@ async def upload_attachment(
 async def download_attachment(
     attachment_id: str,
     request: Request,
-    server: CustomerSupportServer = Depends(get_server),
+    server: CustomerSupportServer = Depends(_download_server),
 ) -> Response:
     attachment, data = await server.attachment_uploader.read_file(
         attachment_id, {"request": request}

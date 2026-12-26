@@ -66,6 +66,7 @@ class LocalAttachmentStore(AttachmentStore[dict[str, Any]]):
     ) -> None:
         self.store = store
         self.max_bytes = max_bytes
+        self.download_lock = asyncio.Lock()
 
     def generate_attachment_id(self, mime_type: str, context: dict[str, Any]) -> str:
         return f"atc_{token_urlsafe(16)}"
