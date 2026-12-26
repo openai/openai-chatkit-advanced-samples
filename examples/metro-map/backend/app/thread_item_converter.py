@@ -11,6 +11,16 @@ from openai.types.responses.response_input_item_param import Message
 
 from .data.metro_map_store import MetroMapStore
 
+# Keep each value on one line and represent characters forbidden by XML 1.0 visibly.
+_FIELD_ESCAPES = {
+    code: f"\\u{code:04x}" for code in (*range(32), 0x85, 0x2028, 0x2029, 0xFFFE, 0xFFFF)
+}
+_FIELD_ESCAPES[ord("\\")] = "\\\\"
+
+
+def escape_field(value: str) -> str:
+    return escape(value.translate(_FIELD_ESCAPES))
+
 
 class _StationMention(UserMessageTagContent):
     """Keep the original label for the station details when escaping the inline @mention."""
@@ -18,8 +28,21 @@ class _StationMention(UserMessageTagContent):
     raw_text: str
 
 
+def escape_mentions(item: UserMessageItem) -> UserMessageItem:
+    # ChatKit renders tag labels verbatim in the user text. The title agent also reads them.
+    content = [
+        _StationMention(
+            id=part.id, text=escape_field(part.text), raw_text=part.text, data=part.data
+        )
+        if isinstance(part, UserMessageTagContent)
+        else part
+        for part in item.content
+    ]
+    return item.model_copy(update={"content": content})
+
+
 def _station_tag(heading: str, *details: str) -> ResponseInputTextParam:
-    body = escape("\n".join(details))
+    body = "\n".join(escape_field(detail) for detail in details)
     return ResponseInputTextParam(
         type="input_text", text=f"{heading}\n<STATION_TAG>\n{body}\n</STATION_TAG>"
     )
@@ -44,16 +67,7 @@ class MetroMapThreadItemConverter(ThreadItemConverter):
         )
 
     async def user_message_to_input(self, item: UserMessageItem, is_last_message: bool = True):
-        # ChatKit also renders each label verbatim as @text in the user's message.
-        content = [
-            _StationMention(id=part.id, text=escape(part.text), raw_text=part.text, data=part.data)
-            if isinstance(part, UserMessageTagContent)
-            else part
-            for part in item.content
-        ]
-        return await super().user_message_to_input(
-            item.model_copy(update={"content": content}), is_last_message
-        )
+        return await super().user_message_to_input(escape_mentions(item), is_last_message)
 
     async def tag_to_message_content(self, tag: UserMessageTagContent) -> ResponseInputTextParam:
         """Represent a tagged station with all inline details for the model."""
@@ -81,5 +95,5 @@ class MetroMapThreadItemConverter(ThreadItemConverter):
             f"name: {station.name}",
             f"description: {station.description}",
             "lines:",
-            "\n".join(line_details) or "- none",
+            *(line_details or ["- none"]),
         )

@@ -2,6 +2,7 @@ import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import ReactModal from "react-modal";
 import { ChevronDown } from "lucide-react";
 
+import { stationTag } from "../lib/config";
 import { addStation, fetchMetroMap } from "../lib/map";
 import { useMapStore } from "../store/useMapStore";
 import { useAppStore } from "../store/useAppStore";
@@ -65,8 +66,14 @@ export function MapPanel() {
       closeModal();
       requestAnimationFrame(() => focusStation(stationId, saved));
       if (chatkit) {
-        const followUpPrompt = `How would you describe the ${trimmedName} station?`;
-        void chatkit.sendUserMessage({ text: followUpPrompt, newThread: true })
+        void chatkit.sendUserMessage({
+          content: [
+            { type: "input_text", text: "How would you describe the " },
+            stationTag(stationId, trimmedName),
+            { type: "input_text", text: " station?" },
+          ],
+          newThread: true,
+        })
           .catch((error) => console.error("Could not start the station conversation", error));
       }
     } catch (error) {
