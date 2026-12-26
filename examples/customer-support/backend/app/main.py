@@ -81,8 +81,8 @@ async def upload_attachment(
 async def _download_server(
     server: CustomerSupportServer = Depends(get_server),
 ) -> AsyncGenerator[CustomerSupportServer, None]:
-    # Hold one decoded copy per session through the end of the response.
-    # Other reads and writes can continue while a download is in progress.
+    # Starlette 1.10 waits for the outer response send before FastAPI closes
+    # this dependency. Limit decoded downloads independently of session writes.
     async with server.attachment_uploader.download_lock:
         yield server
 

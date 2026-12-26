@@ -55,28 +55,35 @@ class UploadStreamTests(unittest.IsolatedAsyncioTestCase):
                 other = await client.put(second["upload_descriptor"]["url"], content=PNG)
                 self.assertEqual(other.status_code, 413)
 
-    async def test_download_lock_covers_sending_and_releases_on_disconnect(self):
+    async def test_second_download_waits_for_stalled_send_and_resumes_on_disconnect(self):
         server = CustomerSupportServer()
         self.enterContext(patch.dict(app.dependency_overrides, {get_server: lambda: server}))
-        lock = server.attachment_uploader.download_lock
+        uploader = server.attachment_uploader
+        read = self.enterContext(patch.object(uploader, "read_file", wraps=uploader.read_file))
+        sending = asyncio.Event()
 
-        async def disconnect_on_download(scope, receive, send):
-            async def send_then_disconnect(message):
-                if scope["method"] == "GET" and message["type"] == "http.response.body":
-                    self.assertEqual(message["body"], PNG)
-                    self.assertTrue(lock.locked())
-                    raise asyncio.CancelledError
+        async def slow_client(scope, receive, send):
+            async def stall_first_download(message):
+                if scope["method"] == "GET" and message.get("body") and not sending.is_set():
+                    sending.set()
+                    await asyncio.Event().wait()  # Block the outer ASGI send until cancellation.
                 await send(message)
 
-            await app(scope, receive, send_then_disconnect)
+            await app(scope, receive, stall_first_download)
 
-        transport = ASGITransport(app=disconnect_on_download)
+        transport = ASGITransport(app=slow_client)
         async with AsyncClient(transport=transport, base_url="http://localhost") as client:
             photo = (await client.post("/support/chatkit", json=create_photo())).json()
             await client.post(photo["upload_descriptor"]["url"], content=PNG)
-            with self.assertRaises(asyncio.CancelledError):
-                await client.get(photo["preview_url"])
-            self.assertFalse(lock.locked())
+            async with asyncio.timeout(5), asyncio.TaskGroup() as tasks:
+                first = tasks.create_task(client.get(photo["preview_url"]))
+                await sending.wait()
+                second = tasks.create_task(client.get(photo["preview_url"]))
+                await asyncio.wait({second}, timeout=0.1)
+                read.assert_awaited_once()
+                first.cancel()
+            self.assertTrue(first.cancelled())
+            self.assertEqual(second.result().content, PNG)
 
 
 class UploadTests(unittest.TestCase):
