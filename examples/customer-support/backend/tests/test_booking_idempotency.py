@@ -57,12 +57,23 @@ class BookingIdempotencyTests(unittest.IsolatedAsyncioTestCase):
         self.original_count = len(self.state.get_profile(self.thread.id).segments)
 
     @staticmethod
-    def choice(sender):
-        click = sender.widget.model_dump()["children"][0]["onClickAction"]
+    def choice(sender, index=0):
+        click = sender.widget.model_dump()["children"][index]["onClickAction"]
         return Action(type=click["type"], payload=click["payload"])
 
     def selection(self, sender=None, action=None):
         return self.server.action(self.thread, action or self.action, sender or self.sender, {})
+
+    async def return_card(self, sender=None, outbound_index=0):
+        sender = sender or self.sender
+        action = self.choice(sender, outbound_index)
+        events = [event async for event in self.selection(sender, action)]
+        (card,) = [
+            e.item
+            for e in events
+            if isinstance(e, ThreadItemDoneEvent) and isinstance(e.item, WidgetItem)
+        ]
+        return card
 
     async def test_retry_while_first_confirmation_is_paused_does_not_book_twice(self):
         first = self.selection()
@@ -170,30 +181,54 @@ class BookingIdempotencyTests(unittest.IsolatedAsyncioTestCase):
             options = generate_flight_options(request)
             self.assertEqual([option.dep_time for option in options], departures)
             widget = build_flight_options_widget(options, request)
-            for row in widget.model_dump()["children"]:
-                click = row["onClickAction"]
-                flight = click["payload"]["id"]
-                with self.subTest(date=return_date, outbound=flight):
+            for index, option in enumerate(options):
+                with self.subTest(date=return_date, outbound=option.id):
                     sender = self.sender.model_copy(
-                        update={"id": f"{return_date}-{flight}", "widget": widget}
+                        update={"id": f"{return_date}-{option.id}", "widget": widget}
                     )
-                    action = Action(type=click["type"], payload=click["payload"])
-                    events = [event async for event in self.selection(sender, action)]
-                    (card,) = [
-                        e.item
-                        for e in events
-                        if isinstance(e, ThreadItemDoneEvent) and isinstance(e.item, WidgetItem)
-                    ]
+                    card = await self.return_card(sender, index)
                     choices = self.choice(card).payload["options"]
                     self.assertEqual([option["dep_time"] for option in choices], returns)
 
+    async def test_same_day_return_requires_departure_after_selected_arrival(self):
+        request = self.request.model_copy(update={"return_date": self.request.depart_date})
+        # Move the morning arrival across the 12:35 cutoff without changing the midday flight.
+        for morning_arrival, outbound_index, expected in (
+            ("12:34", 0, ["12:35", "21:55"]),
+            ("12:34", 1, ["21:55"]),
+            ("12:35", 0, ["21:55"]),
+        ):
+            with self.subTest(morning_arrival=morning_arrival, outbound=outbound_index):
+                options = generate_flight_options(request)
+                options[0].arr_time = morning_arrival
+                widget = build_flight_options_widget(options, request)
+                sender = self.sender.model_copy(
+                    update={"id": f"{morning_arrival}-{outbound_index}", "widget": widget}
+                )
+                card = await self.return_card(sender, outbound_index)
+                choice = self.choice(card)
+                choices = choice.payload["options"]
+                self.assertEqual([option["dep_time"] for option in choices], expected)
+                self.assertEqual(choice.payload["leg"], "return")
+                rows = card.widget.model_dump()["children"]
+                self.assertEqual(
+                    [row["onClickAction"]["payload"]["id"] for row in rows],
+                    [option["id"] for option in choices],
+                )
+
+                segments = self.state.get_profile(self.thread.id).segments
+                before = len(segments)
+                reply = [event async for event in self.selection(card, choice)]
+                self.assertIn(self.server._profile_effect(self.thread.id), reply)
+                self.assertEqual(len(segments), before + 1)
+                booked = segments[-1]
+                self.assertEqual(
+                    (booked.origin, booked.destination, booked.date, booked.departure_time),
+                    (request.destination, request.origin, request.return_date, expected[0]),
+                )
+
     async def test_return_receipt_only_describes_the_return_leg(self):
-        events = [event async for event in self.selection()]
-        (card,) = [
-            e.item
-            for e in events
-            if isinstance(e, ThreadItemDoneEvent) and isinstance(e.item, WidgetItem)
-        ]
+        card = await self.return_card()
         reply = [e async for e in self.selection(card, self.choice(card))]
         receipt = next(
             e.item.content[0].text
