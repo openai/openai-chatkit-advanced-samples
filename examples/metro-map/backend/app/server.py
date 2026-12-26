@@ -29,7 +29,7 @@ from .agents.metro_map_agent import MetroAgentContext, metro_map_agent
 from .agents.title_agent import title_agent
 from .data.metro_map_store import MetroMapStore
 from .request_context import RequestContext
-from .thread_item_converter import MetroMapThreadItemConverter
+from .thread_item_converter import MetroMapThreadItemConverter, escape_field, escape_mentions
 from .widgets.line_select_widget import build_line_select_widget
 
 
@@ -74,7 +74,7 @@ class MetroMapServer(ChatKitServer[RequestContext]):
             input_items,
             agent_context,
             title_agent=title_agent,
-            message=input_user_message,
+            message=escape_mentions(input_user_message) if input_user_message else None,
         ) as events:
             async for event in events:
                 yield event
@@ -131,7 +131,7 @@ class MetroMapServer(ChatKitServer[RequestContext]):
                 id=self.store.generate_item_id("message", thread, context),
                 thread_id=thread.id,
                 created_at=datetime.now(),
-                content=f"<LINE_SELECTED>{line_id}</LINE_SELECTED>",
+                content=f"<LINE_SELECTED>{escape_field(line_id)}</LINE_SELECTED>",
             ),
             context=context,
         )

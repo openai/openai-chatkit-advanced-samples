@@ -1,4 +1,4 @@
-import type { StartScreenPrompt } from "@openai/chatkit";
+import type { StartScreenPrompt, UserMessageContent } from "@openai/chatkit";
 
 export const CHATKIT_API_URL = import.meta.env.VITE_CHATKIT_API_URL ?? "/chatkit";
 
@@ -13,6 +13,17 @@ export const CHATKIT_API_DOMAIN_KEY =
 
 export const MAP_API_URL = import.meta.env.VITE_MAP_API_URL ?? "/map";
 
+export function stationTag(id: string, name: string): UserMessageContent {
+  return {
+    type: "input_tag",
+    text: name,
+    id,
+    group: "Stations",
+    interactive: true,
+    data: { type: "station", station_id: id, name },
+  };
+}
+
 const DEFAULT_START_SCREEN_PROMPTS: StartScreenPrompt[] = [
     {
       label: "Add a station",
@@ -26,34 +37,12 @@ const DEFAULT_START_SCREEN_PROMPTS: StartScreenPrompt[] = [
           type: "input_text",
           text: "What's the quickest way from ",
         },
-        {
-          type: "input_tag",
-          text: "Cinderia",
-          id: "cinderia",
-          group: "Stations",
-          interactive: true,
-          data: {
-            type: "station",
-            station_id: "cinderia",
-            name: "Cinderia",
-          },
-        },
+        stationTag("cinderia", "Cinderia"),
         {
           type: "input_text",
           text: " to ",
         },
-        {
-          type: "input_tag",
-          text: "Lyra Verge",
-          id: "lyra-verge",
-          group: "Stations",
-          interactive: true,
-          data: {
-            type: "station",
-            station_id: "lyra-verge",
-            name: "Lyra Verge",
-          },
-        },
+        stationTag("lyra-verge", "Lyra Verge"),
         {
           type: "input_text",
           text: "?",
@@ -68,18 +57,7 @@ const DEFAULT_START_SCREEN_PROMPTS: StartScreenPrompt[] = [
           type: "input_text",
           text: "Tell me about the ",
         },
-        {
-          type: "input_tag",
-          text: "Titan Border",
-          id: "titan-border",
-          group: "Stations",
-          interactive: true,
-          data: {
-            type: "station",
-            station_id: "titan-border",
-            name: "Titan Border",
-          },
-        },
+        stationTag("titan-border", "Titan Border"),
         {
           type: "input_text",
           text: " station.",

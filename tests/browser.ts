@@ -61,6 +61,9 @@ try {
         setOptions({ api }: { api: { url: string } }) {
           this.dataset.api = api.url;
         }
+        async sendUserMessage(message: unknown) {
+          this.dataset.message = JSON.stringify(message);
+        }
       });
     });
     await page.goto(url);
@@ -104,17 +107,32 @@ try {
     await owner.locator("main h3").filter({ hasText: title }).waitFor();
     await owner.getByText("Back to landing", { exact: false }).click();
   } else if (sample === "metro-map") {
+    await chatkit.dispatchEvent("chatkit.ready");
     await owner.locator(".StationNode").first().waitFor();
     await owner.getByRole("button", { name: "Add station", exact: true }).click();
     const dialog = owner.getByRole("dialog");
-    await dialog.getByLabel("Station name").fill("Synthetic Station");
+    const name = "North & <East>";
+    await dialog.getByLabel("Station name").fill(name);
     await dialog.getByRole("button", { name: "Add station", exact: true }).click();
-    await owner.getByText("Synthetic Station").waitFor();
+    const station = owner.locator(".StationNode").filter({ hasText: name });
+    await station.waitFor();
+    const lastMessage = async () => JSON.parse((await chatkit.getAttribute("data-message")) ?? "{}");
+    const created = await lastMessage();
+    await station.click();
+    const clicked = await lastMessage();
+    for (const message of [created, clicked]) {
+      assert.equal(message.text, undefined);
+      const tag = message.content.find((part: { type: string }) => part.type === "input_tag");
+      assert.equal(tag.id, "north-east");
+      assert.equal(tag.text, name);
+    }
+    assert.equal(created.newThread, true);
+    assert.ok(!clicked.newThread);
     const stationNames = await visitor.evaluate(async () => {
       const { map } = await (await fetch("/map")).json();
       return map.stations.map((station: { name: string }) => station.name);
     });
-    assert.ok(!stationNames.includes("Synthetic Station"));
+    assert.ok(!stationNames.includes(name));
   }
 
   await owner.reload();

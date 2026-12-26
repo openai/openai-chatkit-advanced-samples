@@ -15,6 +15,7 @@ import {
 } from "@xyflow/react";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp } from "lucide-react";
 
+import { stationTag } from "../lib/config";
 import { X_UNIT, Y_UNIT, type Line, type MetroMap, type Station } from "../lib/map";
 import { useAppStore } from "../store/useAppStore";
 import { useMapStore } from "../store/useMapStore";
@@ -417,7 +418,12 @@ export function MetroMapCanvasContents({ map }: { map: MetroMap }) {
       if (!stationName) return;
 
       chatkit
-        .sendUserMessage({ text: `Tell me about ${stationName}` })
+        .sendUserMessage({
+          content: [
+            { type: "input_text", text: "Tell me about " },
+            stationTag(node.id, stationName),
+          ],
+        })
         .catch((error) => console.error("Failed to send station prompt.", error));
     },
     [chatkit, map.stations]
