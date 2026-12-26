@@ -47,13 +47,15 @@ async def _read_upload(request: Request, limit: int) -> bytes:
     parser = MultiPartParser(request.headers, chunks(), max_files=1, max_fields=0)
     try:
         form = await parser.parse()
-    except MultiPartException as exc:
+    except (MultiPartException, ValueError) as exc:
         raise HTTPException(400, "Invalid multipart upload.") from exc
     try:
         file = form.get("file")
         if not isinstance(file, UploadFile):
             raise HTTPException(400, "Expected a file field.")
-        return await file.read(limit + 1)
+        if file.size is None or file.size > limit:
+            raise HTTPException(413, "Attachment exceeds the upload limit.")
+        return await file.read(limit)
     finally:
         await form.close()
 
@@ -68,12 +70,21 @@ async def upload_attachment(
     request: Request,
     server: CustomerSupportServer = Depends(get_server),
 ) -> dict[str, Any]:
-    await server.store.load_attachment(attachment_id, {"request": request})
-    data = await _read_upload(request, server.attachment_uploader.max_bytes)
-    attachment = await server.attachment_uploader.write_file(
-        attachment_id, data, {"request": request}
-    )
-    return attachment.model_dump(mode="json")
+    context = {"request": request}
+    attachment = await server.store.load_attachment(attachment_id, context)
+    uploader = server.attachment_uploader
+    data = await _read_upload(request, uploader.upload_limit(attachment))
+    uploaded = await uploader.write_file(attachment_id, data, context)
+    return uploaded.model_dump(mode="json", context={"exclude_metadata": True})
+
+
+async def _download_server(
+    server: CustomerSupportServer = Depends(get_server),
+) -> AsyncGenerator[CustomerSupportServer, None]:
+    # Starlette 1.10 waits for the outer response send before FastAPI closes
+    # this dependency. Limit decoded downloads independently of session writes.
+    async with server.attachment_uploader.download_lock:
+        yield server
 
 
 @app.get(
@@ -83,7 +94,7 @@ async def upload_attachment(
 async def download_attachment(
     attachment_id: str,
     request: Request,
-    server: CustomerSupportServer = Depends(get_server),
+    server: CustomerSupportServer = Depends(_download_server),
 ) -> Response:
     attachment, data = await server.attachment_uploader.read_file(
         attachment_id, {"request": request}

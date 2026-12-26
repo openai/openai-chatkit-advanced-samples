@@ -19,6 +19,7 @@ from pydantic import AnyUrl
 from starlette.requests import Request
 
 MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024
+MAX_SESSION_BYTES = 10 * 1024 * 1024
 # Uploaded images must not outlive their session in libvips' operation cache.
 pyvips.cache_set_max(0)
 IMAGE_LOADERS = {
@@ -65,6 +66,7 @@ class LocalAttachmentStore(AttachmentStore[dict[str, Any]]):
     ) -> None:
         self.store = store
         self.max_bytes = max_bytes
+        self.download_lock = asyncio.Lock()
 
     def generate_attachment_id(self, mime_type: str, context: dict[str, Any]) -> str:
         return f"atc_{token_urlsafe(16)}"
@@ -78,7 +80,7 @@ class LocalAttachmentStore(AttachmentStore[dict[str, Any]]):
             raise HTTPException(413, "Delete an attachment or conversation before adding more.")
         if not input.name.strip() or len(input.name) > 255:
             raise HTTPException(400, "Invalid filename.")
-        self._validate_size(input.size)
+        self._validate_size(input.size, self.max_bytes)
         self._validate_mime_type(input.mime_type)
         request = self._require_request(context)
 
@@ -95,7 +97,16 @@ class LocalAttachmentStore(AttachmentStore[dict[str, Any]]):
         )
 
     async def delete_attachment(self, attachment_id: str, context: dict[str, Any]) -> None:
-        self.store.files.pop(attachment_id, None)
+        # ChatKit deletes the attachment record next. There is no separate file.
+        pass
+
+    def upload_limit(self, attachment: Attachment) -> int:
+        if attachment.upload_descriptor is None:
+            raise HTTPException(409, "This attachment has already been uploaded.")
+        used = sum((item.metadata or {}).get("size", 0) for item in self.store.attachments.values())
+        if used >= MAX_SESSION_BYTES:
+            raise HTTPException(413, "Attachments are limited to 10 MiB per session.")
+        return min(self.max_bytes, MAX_SESSION_BYTES - used)
 
     async def write_file(
         self,
@@ -103,36 +114,43 @@ class LocalAttachmentStore(AttachmentStore[dict[str, Any]]):
         data: bytes,
         context: dict[str, Any],
     ) -> Attachment:
-        self._validate_size(len(data))
         attachment = await self.store.load_attachment(attachment_id, context)
-        if attachment.upload_descriptor is None:
-            raise HTTPException(409, "This attachment has already been uploaded.")
+        self._validate_size(len(data), self.upload_limit(attachment))
         mime = attachment.mime_type
-        if sum(map(len, self.store.files.values())) + len(data) > 10 * 1024 * 1024:
-            raise HTTPException(413, "Attachments are limited to 10 MB per session.")
         await asyncio.to_thread(_check_image, data, mime)
 
-        self.store.files[attachment_id] = data
+        # The preview is also the model input. Keep just that copy and charge
+        # the session for the actual file size, regardless of the declared size.
         encoded = base64.b64encode(data).decode("ascii")
         attachment = attachment.model_copy(
             update={
                 "upload_descriptor": None,
                 "preview_url": AnyUrl(f"data:{mime};base64,{encoded}"),
+                "metadata": {"size": len(data)},
             }
         )
         await self.store.save_attachment(attachment, context=context)
         return attachment
 
-    async def read_file(
-        self, attachment_id: str, context: dict[str, Any]
-    ) -> tuple[Attachment, bytes]:
+    async def load_image(self, attachment_id: str, context: dict[str, Any]) -> ImageAttachment:
         attachment = await self.store.load_attachment(attachment_id, context)
-        if attachment_id not in self.store.files:
+        if (
+            attachment.type != "image"
+            or attachment.upload_descriptor is not None
+            or attachment.preview_url.scheme != "data"
+        ):
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Attachment has not been uploaded yet.",
             )
-        return attachment, self.store.files[attachment_id]
+        return attachment
+
+    async def read_file(
+        self, attachment_id: str, context: dict[str, Any]
+    ) -> tuple[ImageAttachment, bytes]:
+        attachment = await self.load_image(attachment_id, context)
+        encoded = str(attachment.preview_url).partition(",")[2]
+        return attachment, base64.b64decode(encoded, validate=True)
 
     def _build_url(self, request: Request, route_name: str, attachment_id: str):
         return str(request.url_for(route_name, attachment_id=attachment_id))
@@ -141,13 +159,14 @@ class LocalAttachmentStore(AttachmentStore[dict[str, Any]]):
         if mime_type not in IMAGE_LOADERS:
             raise HTTPException(415, "Choose a PNG, JPEG or WebP image.")
 
-    def _validate_size(self, size: int) -> None:
+    @staticmethod
+    def _validate_size(size: int, limit: int) -> None:
         if size <= 0:
             raise HTTPException(400, "Attachment payload is required.")
-        if size > self.max_bytes:
+        if size > limit:
             raise HTTPException(
                 status_code=status.HTTP_413_CONTENT_TOO_LARGE,
-                detail="Attachments are limited to 5 MB in this demo.",
+                detail="Attachment exceeds the upload limit.",
             )
 
     def _require_request(self, context: dict[str, Any]) -> Request:
