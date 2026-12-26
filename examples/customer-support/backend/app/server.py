@@ -250,7 +250,7 @@ class CustomerSupportServer(ChatKitServer[dict[str, Any]]):
                 return_date=payload.request.depart_date,
                 cabin=payload.request.cabin,
             )
-            return_options = generate_flight_options(return_request)
+            return_options = generate_flight_options(return_request, outbound=selected)
             yield ThreadItemDoneEvent(
                 item=self._assistant_message(
                     thread,

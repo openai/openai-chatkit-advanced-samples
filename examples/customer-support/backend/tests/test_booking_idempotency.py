@@ -160,6 +160,33 @@ class BookingIdempotencyTests(unittest.IsolatedAsyncioTestCase):
             len(self.state.get_profile(self.thread.id).segments), self.original_count + 1
         )
 
+    async def test_return_picker_respects_outbound_arrival(self):
+        for return_date, departures, returns in (
+            ("2026-11-01", ["08:10", "12:35"], ["21:55"]),
+            ("2026-11-02", ["08:10", "12:35", "21:55"], ["08:10", "12:35", "21:55"]),
+        ):
+            request = self.request.model_copy(update={"return_date": return_date})
+            self.assertIsNone(request.search_error())
+            options = generate_flight_options(request)
+            self.assertEqual([option.dep_time for option in options], departures)
+            widget = build_flight_options_widget(options, request)
+            for row in widget.model_dump()["children"]:
+                click = row["onClickAction"]
+                flight = click["payload"]["id"]
+                with self.subTest(date=return_date, outbound=flight):
+                    sender = self.sender.model_copy(
+                        update={"id": f"{return_date}-{flight}", "widget": widget}
+                    )
+                    action = Action(type=click["type"], payload=click["payload"])
+                    events = [event async for event in self.selection(sender, action)]
+                    (card,) = [
+                        e.item
+                        for e in events
+                        if isinstance(e, ThreadItemDoneEvent) and isinstance(e.item, WidgetItem)
+                    ]
+                    choices = self.choice(card).payload["options"]
+                    self.assertEqual([option["dep_time"] for option in choices], returns)
+
     async def test_return_receipt_only_describes_the_return_leg(self):
         events = [event async for event in self.selection()]
         (card,) = [

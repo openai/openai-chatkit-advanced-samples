@@ -69,15 +69,24 @@ FlightSelectAction = Action[Literal["flight.select"], FlightSelectPayload]
 flight_options_template = WidgetTemplate.from_file("flight_options.widget")
 
 
+def _same_day_returns(outbound: FlightOption, options: list[FlightOption]) -> list[FlightOption]:
+    # Both times are local to the same airport and use zero-padded HH:MM.
+    if outbound.arr_time.endswith(" (+1)"):
+        return []
+    return [option for option in options if option.dep_time > outbound.arr_time]
+
+
 def generate_flight_options(
     request: FlightSearchRequest,
+    *,
+    outbound: FlightOption | None = None,
 ) -> list[FlightOption]:
     """Return a small set of plausible flight options for the widget."""
 
     departure = date.fromisoformat(request.depart_date)
     date_label = f"{departure.strftime('%a, %b ')}{departure.day}"
     cabin_label = request.cabin.title()
-    return [
+    options = [
         FlightOption(
             id="flight-morning",
             from_airport=request.origin,
@@ -106,6 +115,12 @@ def generate_flight_options(
             cabin=cabin_label,
         ),
     ]
+    if request.depart_date != request.return_date:
+        return options
+    if outbound is not None:
+        return _same_day_returns(outbound, options)
+    # Only offer outbound flights that still leave a way back that day.
+    return [option for option in options if _same_day_returns(option, options)]
 
 
 def build_flight_options_widget(
