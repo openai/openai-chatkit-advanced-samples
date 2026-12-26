@@ -7,6 +7,7 @@ from __future__ import annotations
 from datetime import datetime
 from pathlib import Path
 from typing import Any, AsyncIterator
+from xml.sax.saxutils import escape
 
 from chatkit.server import ChatKitServer
 from chatkit.types import (
@@ -131,7 +132,7 @@ class MetroMapServer(ChatKitServer[RequestContext]):
                 id=self.store.generate_item_id("message", thread, context),
                 thread_id=thread.id,
                 created_at=datetime.now(),
-                content=f"<LINE_SELECTED>{line_id}</LINE_SELECTED>",
+                content=f"<LINE_SELECTED>{escape(line_id)}</LINE_SELECTED>",
             ),
             context=context,
         )
