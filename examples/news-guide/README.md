@@ -17,7 +17,7 @@ Follow the [setup instructions](../../README.md#quickstart), run `npm run news-g
 ## Follow the code
 
 - The [React panel](frontend/src/components/ChatKitPanel.tsx) adds an `article-id` header to ChatKit requests while a story is open. The [news agent](backend/app/agents/news_agent.py) uses `get_current_page` to load the selected article or the featured stories. Its search tools stream progress as they look up authors, tags, keywords and quotes.
-- [Tag search](frontend/src/hooks/useTags.ts) shows article and author [previews](backend/app/widgets/preview_widgets.py). The [converter](backend/app/thread_item_converter.py) represents the selection as `<ARTICLE_REFERENCE>` or `<AUTHOR_REFERENCE>`.
+- [Tag search](frontend/src/hooks/useTags.ts) shows article and author [previews](backend/app/widgets/preview_widgets.py). The [converter](backend/app/thread_item_converter.py) represents the selection as `<ARTICLE_REFERENCE>` or `<AUTHOR_REFERENCE>`. The guide looks up an author mention by exact ID with `get_articles_by_author_id`. For a typed name, `search_articles_by_author` also finds partial matches.
 - The [server](backend/app/server.py) routes explicit tool choices and provides the same event store when the guide delegates to [Event finder](backend/app/agents/event_finder_agent.py). Opening an article navigates in the browser. Expanding an event replaces the saved timeline card.
 
 To add a story, put its Markdown file in [articles](backend/app/data/articles/) and add the matching ID and filename to [articles.json](backend/app/data/articles.json). Restart the backend to reload the archive.

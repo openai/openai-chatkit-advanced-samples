@@ -6,9 +6,11 @@ from __future__ import annotations
 
 import json
 import re
+import unicodedata
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, Iterable, List
+from urllib.parse import quote
 
 from pydantic import BaseModel, Field, ValidationError
 
@@ -19,6 +21,17 @@ def slugify(value: str) -> str:
     """
     normalized = re.sub(r"[^a-z0-9]+", "-", value.lower()).strip("-")
     return normalized
+
+
+def _author_id(name: str) -> str:
+    """Keep readable IDs for ordinary bylines without discarding Unicode or punctuation."""
+    words = unicodedata.normalize("NFC", name.lower()).split()
+    if not words:
+        return ""
+    if all(word.isalnum() for word in words):
+        return "-".join(words)
+    # A separate prefix keeps literal punctuation distinct from word separators (A-B vs A B).
+    return "~" + quote(" ".join(words), safe="")
 
 
 class ArticleMetadata(BaseModel):
@@ -148,21 +161,29 @@ class ArticleStore:
         return data
 
     def list_authors(self) -> list[dict[str, Any]]:
-        """
-        Return unique authors with a stable slug and article count, sorted by name.
-        """
+        """Return the authors available for mentions, sorted by display name."""
         authors: dict[str, dict[str, Any]] = {}
         for article_id in self._order:
             record = self._articles[article_id]
-            if not record.author:
+            author_id = _author_id(record.author)
+            if not author_id:
                 continue
-            author_slug = slugify(record.author)
             entry = authors.setdefault(
-                author_slug,
-                {"id": author_slug, "name": record.author, "articleCount": 0},
+                author_id,
+                {"id": author_id, "name": record.author.strip(), "articleCount": 0},
             )
             entry["articleCount"] += 1
         return sorted(authors.values(), key=lambda item: item["name"])
+
+    def list_metadata_for_author_id(self, author_id: str) -> list[ArticleMetadata]:
+        """Resolve a picker selection exactly, preserving archive order."""
+        if not author_id:
+            return []
+        return [
+            ArticleMetadata(**record.model_dump(exclude={"content"}))
+            for record in self.list_metadata()
+            if _author_id(record.author) == author_id
+        ]
 
     def tags_index(self) -> Dict[str, List[str]]:
         """Return a map of tag -> ordered article ids containing that tag."""
