@@ -66,8 +66,10 @@ INSTRUCTIONS = """
     Custom tags:
      - When you see an <ARTICLE_REFERENCE>{article_id}</ARTICLE_REFERENCE> tag in the context, call `get_article_by_id`
        with that id before citing details so your answer can reference the tagged article accurately.
-     - When you see an <AUTHOR_REFERENCE>{author}</AUTHOR_REFERENCE> tag in the context, or the reader names an author,
-       call `search_articles_by_author` with that author before recommending pieces so you feature their work first.
+     - For <AUTHOR_REFERENCE>{author_id}</AUTHOR_REFERENCE>, call `get_articles_by_author_id` before recommending
+       articles. Copy the ID exactly, including any percent escapes.
+       If it returns no articles, tell the reader the selected author is unavailable.
+     - When the reader types an author name without a tag, use `search_articles_by_author` before recommending pieces.
 
     Suggest a next step—such as related articles or follow-up angles—whenever it adds value.
 """
@@ -131,12 +133,16 @@ async def search_articles_by_tags(
     return ArticleSearchResult(articles=articles)
 
 
-@function_tool(
-    description_override=(
-        "Find articles written by a specific author.\n"
-        "- `author`: Author name to search for (case-insensitive)."
-    )
-)
+@function_tool(description_override="Get articles for the exact ID inside an AUTHOR_REFERENCE tag.")
+async def get_articles_by_author_id(
+    ctx: RunContextWrapper[NewsAgentContext],
+    author_id: str,
+) -> ArticleSearchResult:
+    await ctx.context.stream(ProgressUpdateEvent(text="Looking up the selected author..."))
+    return ArticleSearchResult(articles=ctx.context.articles.list_metadata_for_author_id(author_id))
+
+
+@function_tool(description_override="Search by a full or partial author name typed by the reader.")
 async def search_articles_by_author(
     ctx: RunContextWrapper[NewsAgentContext],
     author: str,
@@ -321,6 +327,7 @@ news_agent = Agent[NewsAgentContext](
         # Simple retrieval tools
         list_available_tags_and_keywords,
         get_article_by_id,
+        get_articles_by_author_id,
         get_current_page,
         # Search tools
         search_articles_by_author,
