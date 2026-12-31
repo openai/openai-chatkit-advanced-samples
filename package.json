@@ -9,6 +9,6 @@
     "metro-map": "npm --prefix examples/metro-map ci --ignore-scripts && npm --prefix examples/metro-map start"
   },
   "devDependencies": {
-    "playwright-core": "^1.66.0"
+    "playwright-core": "^1.66.1"
   }
 }
